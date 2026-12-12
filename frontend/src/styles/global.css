@@ -653,3 +653,117 @@ th {
     align-items: flex-start;
   }
 }
+
+/* Overhaul additions: AI Settings modal, TM-xx codes, risk badges, mitigation list */
+.nav-btn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.nav-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.preset-row .btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 184, 109, 0.12);
+}
+
+.settings-subpanel {
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 8px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.success-banner {
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  color: #86efac;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  margin-bottom: 0.85rem;
+  font-size: 0.88rem;
+}
+
+.threat-code-badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+.risk-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.risk-badge.risk-high {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.risk-badge.risk-medium {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fcd34d;
+}
+
+.risk-badge.risk-low {
+  background: rgba(74, 222, 128, 0.2);
+  color: #86efac;
+}
+
+.threat-card.risk-high {
+  border-left: 3px solid #ef4444;
+}
+
+.threat-card.risk-medium {
+  border-left: 3px solid #f59e0b;
+}
+
+.threat-card.risk-low {
+  border-left: 3px solid #10b981;
+}
+
+.mitigation-list {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.mitigation-list li {
+  margin-bottom: 0.2rem;
+}

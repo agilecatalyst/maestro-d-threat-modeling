@@ -18,3 +18,7 @@ dist/
 *.whl
 scripts/*.log
 docker-compose.override.yml
+
+# Local native dev runtime
+.venv/
+.local-run/

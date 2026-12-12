@@ -1,5 +1,9 @@
 import type {
+  InferenceSettings,
+  InferenceSettingsUpdate,
+  InferenceTestResult,
   JobStatusResponse,
+  Threat,
   ThreatModelListItem,
   ThreatModelResult,
 } from "../types";
@@ -19,6 +23,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, init);
   if (!response.ok) {
     const text = await response.text();
+    try {
+      const parsed = JSON.parse(text) as { detail?: string };
+      if (parsed.detail) throw new Error(parsed.detail);
+    } catch (err) {
+      if (err instanceof Error && err.message !== text) throw err;
+    }
     throw new Error(text || `Request failed (${response.status})`);
   }
   return response.json() as Promise<T>;
@@ -75,6 +85,32 @@ export async function getApiHealth(): Promise<{ status: string; database?: strin
   return response.json() as Promise<{ status: string; database?: string }>;
 }
 
+export async function getInferenceSettings(): Promise<InferenceSettings> {
+  return request<InferenceSettings>("/settings/inference");
+}
+
+export async function updateInferenceSettings(
+  payload: InferenceSettingsUpdate,
+): Promise<InferenceSettings> {
+  return request<InferenceSettings>("/settings/inference", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function testInferenceConnection(payload: {
+  base_url: string;
+  api_key?: string;
+  use_stored_key?: boolean;
+}): Promise<InferenceTestResult> {
+  return request<InferenceTestResult>("/settings/inference/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function retryThreatModel(model: ThreatModelResult) {
   if (!model.input_description?.trim()) {
     throw new Error("No saved description — create a new model from the wizard.");
@@ -93,7 +129,10 @@ export function mergeStatusIntoModel(
   prev: ThreatModelResult | null,
 ): ThreatModelResult {
   const detail = (status.detail ?? {}) as Partial<
-    Pick<ThreatModelResult, "summary" | "assets" | "flows" | "threats" | "meta" | "error">
+    Pick<
+      ThreatModelResult,
+      "summary" | "visual_inventory" | "assets" | "flows" | "threats" | "meta" | "error"
+    >
   >;
   return {
     id,
@@ -105,6 +144,7 @@ export function mergeStatusIntoModel(
     state: status.state,
     updated_at: status.updated_at ?? prev?.updated_at,
     summary: detail.summary ?? prev?.summary,
+    visual_inventory: detail.visual_inventory ?? prev?.visual_inventory,
     assets: detail.assets ?? prev?.assets,
     flows: detail.flows ?? prev?.flows,
     threats: detail.threats ?? prev?.threats,
@@ -159,32 +199,47 @@ export function pollUntilComplete(
   });
 }
 
-export async function downloadExport(id: string, format: "pdf" | "json"): Promise<void> {
+function parseFilenameFromHeader(header: string | null): string | null {
+  if (!header) return null;
+  const match = /filename="?([^";]+)"?/i.exec(header);
+  return match?.[1]?.trim() || null;
+}
+
+export async function downloadExport(
+  id: string,
+  format: "pdf" | "json",
+  title?: string | null,
+): Promise<void> {
   const response = await fetch(`${API_BASE}/threat-designer/${id}/export/${format}`);
   if (!response.ok) {
     const text = await response.text();
     throw new Error(text || `Export failed (${response.status})`);
   }
+  const serverName = parseFilenameFromHeader(response.headers.get("content-disposition"));
+  const fallbackSlug = (title || "threat-model")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const filename = serverName || `threat-model-${fallbackSlug || "report"}-${stamp}.${format}`;
+
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `threat-model-${id.slice(0, 8)}.${format}`;
+  anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
 }
 
 export type ThreatMutationOp = "add" | "update" | "delete" | "replace";
 
-export async function mutateThreats(
-  id: string,
-  op: ThreatMutationOp,
-  threats: import("../types").Threat[],
-) {
+export async function mutateThreats(id: string, op: ThreatMutationOp, threats: Threat[]) {
   return request<{
     id: string;
     state: string;
-    threats: import("../types").Threat[];
+    threats: Threat[];
     meta: Record<string, unknown>;
   }>(`/threat-designer/${id}/threats`, {
     method: "PATCH",
@@ -200,7 +255,7 @@ export async function scanFlowThreats(
   return request<{
     id: string;
     added: number;
-    threats: import("../types").Threat[];
+    threats: Threat[];
     meta: Record<string, unknown>;
   }>(`/threat-designer/${id}/threats/scan-flow`, {
     method: "POST",

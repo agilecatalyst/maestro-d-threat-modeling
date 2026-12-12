@@ -1,213 +1,465 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <title>{{ doc.title or "Threat Model Report" }}</title>
+  <meta charset="utf-8" />
+  <title>{{ (doc.title or 'Threat Model Report') | plain_md }}</title>
   <style>
     @page {
       size: A4;
-      margin: 18mm 16mm 22mm 16mm;
+      margin: 18mm 15mm 20mm 15mm;
+      @bottom-left {
+        content: "Maestro'D ThreatModeling";
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+      }
+      @bottom-center {
+        content: "{% if short_ref %}Ref: #{{ short_ref }}  ·  {% endif %}{{ exported_at }}";
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+      }
     }
+    * { box-sizing: border-box; }
     body {
-      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-      font-size: 10pt;
-      line-height: 1.45;
-      color: #1a1f26;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      font-size: 9.5pt;
+      line-height: 1.5;
+      margin: 0;
     }
-    h1 {
-      font-size: 20pt;
-      margin: 0 0 4pt;
-      color: #0f1419;
+    header {
+      border-bottom: 2.5px solid #0f766e;
+      padding-bottom: 11px;
+      margin-bottom: 16px;
+    }
+    .kicker {
+      font-size: 7.5pt;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #0f766e;
+      margin-bottom: 4px;
+    }
+    header h1 {
+      margin: 0 0 6px 0;
+      font-size: 19pt;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+    .meta-line {
+      font-size: 8.5pt;
+      color: #475569;
+    }
+    .meta-pill {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 1px 8px;
+      margin-right: 6px;
+      font-size: 8pt;
+      color: #334155;
+    }
+    .stats {
+      display: table;
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 8px 0;
+      margin: 0 -8px 12px -8px;
+    }
+    .stat {
+      display: table-cell;
+      width: 25%;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-top: 3px solid #0f766e;
+      border-radius: 6px;
+      padding: 8px 10px;
+      vertical-align: top;
+    }
+    .stat.high { border-top-color: #dc2626; background: #fef2f2; }
+    .stat.medium { border-top-color: #d97706; background: #fffbeb; }
+    .stat.low { border-top-color: #059669; background: #ecfdf5; }
+    .stat span {
+      display: block;
+      font-size: 7.2pt;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #475569;
+      font-weight: 600;
+    }
+    .stat strong {
+      display: block;
+      font-size: 16pt;
+      margin-top: 2px;
+      color: #0f172a;
+    }
+    .stride-bar {
+      margin-bottom: 16px;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 8pt;
+      color: #334155;
+    }
+    .stride-chip {
+      display: inline-block;
+      margin-right: 10px;
+      white-space: nowrap;
     }
     h2 {
-      font-size: 13pt;
-      margin: 18pt 0 8pt;
-      padding-bottom: 4pt;
-      border-bottom: 1.5pt solid #c9a227;
-      color: #0f1419;
+      font-size: 12pt;
+      color: #0f172a;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 4px;
+      margin: 18px 0 9px 0;
+      page-break-after: avoid;
     }
     h3 {
-      font-size: 11pt;
-      margin: 10pt 0 4pt;
+      font-size: 10pt;
+      color: #1e293b;
+      margin: 12px 0 6px 0;
+      page-break-after: avoid;
     }
-    .meta {
-      color: #5a6573;
-      font-size: 9pt;
-      margin-bottom: 14pt;
+    p { margin: 0 0 7px 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.5pt;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: #0f172a;
     }
-    .meta span { margin-right: 12pt; }
+    .summary-box {
+      background: #f8fafc;
+      border-left: 3px solid #0f766e;
+      padding: 10px 12px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 12px;
+    }
+    .diagram-frame {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px;
+      background: #ffffff;
+      text-align: center;
+      margin: 10px 0 14px 0;
+      page-break-inside: avoid;
+    }
+    .diagram-frame img {
+      max-width: 100%;
+      max-height: 92mm;
+      object-fit: contain;
+    }
+    .diagram-caption {
+      font-size: 7.8pt;
+      color: #64748b;
+      margin-top: 5px;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
-      margin: 8pt 0 12pt;
-      font-size: 9pt;
+      margin-bottom: 12px;
+      font-size: 8.6pt;
     }
     th, td {
-      border: 1pt solid #d8dde4;
-      padding: 5pt 6pt;
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
       text-align: left;
       vertical-align: top;
     }
     th {
-      background: #f3f5f8;
+      background: #f1f5f9;
       font-weight: 600;
-      text-transform: uppercase;
-      font-size: 8pt;
-      letter-spacing: 0.03em;
+      color: #1e293b;
     }
+    tr { page-break-inside: avoid; }
     .threat {
-      border: 1pt solid #d8dde4;
-      border-left: 3pt solid #c9a227;
-      padding: 8pt 10pt;
-      margin-bottom: 8pt;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #0f766e;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
       page-break-inside: avoid;
+      background: #ffffff;
+    }
+    .threat.risk-high { border-left-color: #dc2626; }
+    .threat.risk-medium { border-left-color: #d97706; }
+    .threat.risk-low { border-left-color: #059669; }
+    .threat-header {
+      margin-bottom: 6px;
+    }
+    .threat-code {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8pt;
+      font-weight: 700;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .threat-title {
+      font-weight: 700;
+      font-size: 10.2pt;
+      color: #0f172a;
+      vertical-align: middle;
+      margin-right: 6px;
     }
     .badge {
       display: inline-block;
-      font-size: 7.5pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      padding: 2pt 5pt;
-      border-radius: 3pt;
-      background: #eee8dc;
-      color: #6b4f1d;
-      margin-right: 4pt;
+      font-size: 7.4pt;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      margin-right: 4px;
+      vertical-align: middle;
     }
-    .summary {
-      background: #f8f9fb;
-      border: 1pt solid #e2e6ec;
-      padding: 10pt;
-      white-space: pre-wrap;
+    .badge.risk-high { background: #fee2e2; color: #991b1b; }
+    .badge.risk-medium { background: #fef3c7; color: #92400e; }
+    .badge.risk-low { background: #dcfce7; color: #166534; }
+    .threat-desc {
+      margin: 6px 0 8px 0;
+      color: #1e293b;
+    }
+    .threat-meta {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 8px 0;
+      font-size: 8.3pt;
+    }
+    .threat-meta td {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      padding: 4px 7px;
+    }
+    .mitigations-label {
+      font-size: 8.3pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 6px 0 3px 0;
+    }
+    .mitigations-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 8.6pt;
+      color: #1e293b;
+    }
+    .mitigations-list li {
+      margin-bottom: 2px;
     }
     .colophon {
-      margin-top: 24pt;
-      padding-top: 10pt;
-      border-top: 1pt solid #d8dde4;
-      font-size: 8pt;
-      color: #666;
+      margin-top: 22px;
+      padding-top: 9px;
+      border-top: 1px solid #cbd5e1;
+      font-size: 7.6pt;
+      color: #64748b;
+      page-break-inside: avoid;
     }
-    .colophon p { margin: 2pt 0; }
-    .stats {
-      display: flex;
-      gap: 12pt;
-      margin: 8pt 0 14pt;
-    }
-    .stat-box {
-      border: 1pt solid #d8dde4;
-      padding: 8pt 12pt;
-      min-width: 80pt;
-    }
-    .stat-box strong {
-      display: block;
-      font-size: 14pt;
-      color: #0f1419;
-    }
-    .stat-box span {
-      font-size: 8pt;
-      text-transform: uppercase;
-      color: #666;
-    }
+    .colophon p { margin: 2px 0; }
   </style>
 </head>
 <body>
-  <h1>{{ doc.title or "Threat Model Report" }}</h1>
-  <div class="meta">
-    <span><strong>ID:</strong> {{ doc.id }}</span>
-    <span><strong>State:</strong> {{ doc.state }}</span>
-    <span><strong>Exported:</strong> {{ exported_at }}</span>
-    {% if doc.application_type %}<span><strong>Type:</strong> {{ doc.application_type }}</span>{% endif %}
-  </div>
+  <header>
+    <div class="kicker">Maestro'D STRIDE Threat Model Report</div>
+    <h1>{{ (doc.title or 'Architecture Threat Model') | plain_md }}</h1>
+    <div class="meta-line">
+      {% if doc.application_type %}
+      <span class="meta-pill">Type: {{ doc.application_type }}</span>
+      {% endif %}
+      <span class="meta-pill">Status: {{ doc.state }}</span>
+      <span class="meta-pill">Generated: {{ exported_at }}</span>
+    </div>
+  </header>
 
-  {% if doc.summary %}
-  <h2>Executive summary</h2>
-  <div class="summary">{{ doc.summary }}</div>
-  {% endif %}
-
-  {% if doc.assets %}
-  <h2>Assets &amp; entities</h2>
-  <table>
-    <thead>
-      <tr><th>Type</th><th>Name</th><th>Criticality</th><th>Description</th></tr>
-    </thead>
-    <tbody>
-      {% for asset in doc.assets %}
-      <tr>
-        <td>{{ asset.type }}</td>
-        <td>{{ asset.name }}</td>
-        <td>{{ asset.criticality }}</td>
-        <td>{{ asset.description }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
-
-  {% if doc.flows and doc.flows.data_flows %}
-  <h2>Data flows</h2>
-  <table>
-    <thead>
-      <tr><th>Source</th><th>Target</th><th>Description</th></tr>
-    </thead>
-    <tbody>
-      {% for flow in doc.flows.data_flows %}
-      <tr>
-        <td>{{ flow.source_entity }}</td>
-        <td>{{ flow.target_entity }}</td>
-        <td>{{ flow.flow_description }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
-
-  {% if doc.flows and doc.flows.threat_sources %}
-  <h2>Threat actors</h2>
-  <table>
-    <thead>
-      <tr><th>Category</th><th>Description</th><th>Examples</th></tr>
-    </thead>
-    <tbody>
-      {% for source in doc.flows.threat_sources %}
-      <tr>
-        <td>{{ source.category }}</td>
-        <td>{{ source.description }}</td>
-        <td>{{ source.example }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
-
-  {% if doc.threats %}
-  <h2>Threat catalog (STRIDE)</h2>
   <div class="stats">
-    <div class="stat-box">
-      <span>Total threats</span>
-      <strong>{{ doc.meta.threat_count if doc.meta and doc.meta.threat_count else doc.threats|length }}</strong>
+    <div class="stat">
+      <span>Total Threats</span>
+      <strong>{{ threats | length }}</strong>
+    </div>
+    <div class="stat high">
+      <span>High Likelihood</span>
+      <strong>{{ likelihood_counts.High }}</strong>
+    </div>
+    <div class="stat medium">
+      <span>Medium Likelihood</span>
+      <strong>{{ likelihood_counts.Medium }}</strong>
+    </div>
+    <div class="stat low">
+      <span>Low Likelihood</span>
+      <strong>{{ likelihood_counts.Low }}</strong>
     </div>
   </div>
-  {% for threat in doc.threats %}
-  <div class="threat">
-    <h3>{{ threat.name }}</h3>
-    <span class="badge">{{ threat.stride_category }}</span>
-    <span class="badge">{{ threat.likelihood }}</span>
-    <p>{{ threat.description }}</p>
-    <p><strong>Target:</strong> {{ threat.target }} · <strong>Source:</strong> {{ threat.source }}</p>
-    <p><strong>Vector:</strong> {{ threat.vector }}</p>
-    <p><strong>Impact:</strong> {{ threat.impact }}</p>
+
+  {% if stride_counts %}
+  <div class="stride-bar">
+    <strong>STRIDE Distribution:</strong>
+    {% for category, count in stride_counts.items() %}
+      <span class="stride-chip">{{ category }}: <strong>{{ count }}</strong></span>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h2>1. Executive Summary</h2>
+  <div class="summary-box">
+    {{ (doc.summary or 'No summary available.') | safe_md }}
+  </div>
+
+  {% if diagram_data_url %}
+  <div class="diagram-frame">
+    <img src="{{ diagram_data_url }}" alt="Uploaded architecture diagram" />
+    <div class="diagram-caption">Figure 1 — Uploaded architecture diagram analyzed by Maestro'D</div>
+  </div>
+  {% endif %}
+
+  <h2>2. Assets &amp; Components</h2>
+  {% if assets %}
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 12%;">Type</th>
+        <th style="width: 24%;">Name</th>
+        <th style="width: 14%;">Criticality</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for asset in assets %}
+      <tr>
+        <td>{{ asset.type | plain_md }}</td>
+        <td><strong>{{ asset.name | plain_md }}</strong></td>
+        <td>{{ asset.criticality | plain_md }}</td>
+        <td>{{ asset.description | safe_md }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No assets recorded.</p>
+  {% endif %}
+
+  <h2>3. Data Flows, Trust Boundaries &amp; Threat Actors</h2>
+  {% if data_flows %}
+  <h3>Data Flows</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 22%;">Source</th>
+        <th style="width: 22%;">Target</th>
+        <th>Flow Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for flow in data_flows %}
+      <tr>
+        <td>{{ flow.source_entity | plain_md }}</td>
+        <td>{{ flow.target_entity | plain_md }}</td>
+        <td>{{ flow.flow_description | safe_md }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if trust_boundaries %}
+  <h3>Trust Boundaries</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 22%;">Source Zone / Entity</th>
+        <th style="width: 22%;">Target Zone / Entity</th>
+        <th>Security Boundary Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for boundary in trust_boundaries %}
+      <tr>
+        <td>{{ boundary.source_entity | plain_md }}</td>
+        <td>{{ boundary.target_entity | plain_md }}</td>
+        <td>{{ boundary.purpose | safe_md }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if threat_sources %}
+  <h3>Threat Actors</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Category</th>
+        <th style="width: 44%;">Description</th>
+        <th>Examples</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for actor in threat_sources %}
+      <tr>
+        <td><strong>{{ actor.category | plain_md }}</strong></td>
+        <td>{{ actor.description | safe_md }}</td>
+        <td>{{ actor.example | plain_md }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h2>4. Prioritized Threat Catalog</h2>
+  {% for threat in threats %}
+  {% set risk_cls = 'risk-' + (threat.likelihood or 'medium') | lower %}
+  <div class="threat {{ risk_cls }}">
+    <div class="threat-header">
+      <span class="threat-code">{{ threat.code }}</span>
+      <span class="threat-title">{{ threat.name | plain_md }}</span>
+      <span class="badge">{{ threat.stride_category | plain_md }}</span>
+      <span class="badge {{ risk_cls }}">{{ threat.likelihood | plain_md }} Likelihood</span>
+    </div>
+    <div class="threat-desc">{{ threat.description | safe_md }}</div>
+    <table class="threat-meta">
+      <tr>
+        <td><strong>Target:</strong> {{ threat.target | plain_md }}</td>
+        <td><strong>Threat Actor:</strong> {{ threat.source | plain_md }}</td>
+      </tr>
+      <tr>
+        <td><strong>Attack Vector:</strong> {{ threat.vector | plain_md }}</td>
+        <td><strong>Impact:</strong> {{ threat.impact | plain_md }}</td>
+      </tr>
+      {% if threat.prerequisites %}
+      <tr>
+        <td colspan="2"><strong>Prerequisites:</strong> {{ threat.prerequisites | join(' · ') | plain_md }}</td>
+      </tr>
+      {% endif %}
+    </table>
     {% if threat.mitigations %}
-    <p><strong>Mitigations:</strong> {{ threat.mitigations|join("; ") }}</p>
+    <div class="mitigations-label">Recommended Mitigations</div>
+    <ul class="mitigations-list">
+      {% for mitigation in threat.mitigations %}
+      <li>{{ mitigation | plain_md }}</li>
+      {% endfor %}
+    </ul>
     {% endif %}
   </div>
   {% endfor %}
-  {% endif %}
 
-  <div class="colophon">
-    <h2 style="border:none;margin-top:0;padding:0;font-size:10pt;">Colophon</h2>
+  <footer class="colophon">
+    <p><strong>AI-Assisted Output Notice:</strong> Review all threats, trust boundaries, and mitigations before backlog or audit use.</p>
     {% for line in notice_lines %}
     <p>{{ line }}</p>
     {% endfor %}
-    <p>Report generated {{ exported_at }} · Model {{ doc.id }}</p>
-  </div>
+    <p>Generated {{ exported_at }}{% if short_ref %} · Report Ref #{{ short_ref }}{% endif %}</p>
+  </footer>
 </body>
 </html>

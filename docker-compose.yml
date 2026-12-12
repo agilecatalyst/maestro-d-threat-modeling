@@ -48,8 +48,10 @@ services:
     env_file: .env
     environment:
       INFERENCE_BASE_URL: ${INFERENCE_BASE_URL}
-      INFERENCE_API_KEY: ${INFERENCE_API_KEY}
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:-}
       LOCAL_MODEL: ${LOCAL_MODEL}
+      THREAT_API_URL: http://api:8000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       DIAGRAM_STORAGE_PATH: /data/diagrams
     extra_hosts:

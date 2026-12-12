@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
-import { getApiHealth } from "../api/client";
+import { getApiHealth, getInferenceSettings } from "../api/client";
 
-export function StackHealth() {
+type Props = {
+  overrideModel?: string | null;
+};
+
+export function StackHealth({ overrideModel }: Props) {
   const [status, setStatus] = useState<"ok" | "down" | "checking">("checking");
+  const [modelName, setModelName] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -10,6 +15,14 @@ export function StackHealth() {
       try {
         const health = await getApiHealth();
         if (!cancelled) setStatus(health.status === "healthy" ? "ok" : "down");
+        if (health.status === "healthy") {
+          try {
+            const cfg = await getInferenceSettings();
+            if (!cancelled && cfg.model) setModelName(cfg.model);
+          } catch {
+            // Optional model indicator; keep health badge working
+          }
+        }
       } catch {
         if (!cancelled) setStatus("down");
       }
@@ -22,12 +35,14 @@ export function StackHealth() {
     };
   }, []);
 
+  const activeModel = overrideModel || modelName;
   const label =
     status === "checking" ? "API…" : status === "ok" ? "API online" : "API offline";
-  const color = status === "ok" ? "var(--accent)" : status === "down" ? "#e57373" : "var(--text-muted)";
+  const color =
+    status === "ok" ? "var(--accent)" : status === "down" ? "#e57373" : "var(--text-muted)";
 
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
       <span
         aria-hidden
         style={{
@@ -39,6 +54,7 @@ export function StackHealth() {
         }}
       />
       {label}
+      {status === "ok" && activeModel ? ` · Model: ${activeModel}` : ""}
     </span>
   );
 }

@@ -1,11 +1,19 @@
-import os
+"""Inference health probe using active runtime settings."""
+
+from __future__ import annotations
+
+from typing import Any, Dict
+
 import httpx
-from typing import Dict, Any
+
+from llm import resolve_inference_config
+
 
 def check_inference() -> Dict[str, Any]:
-    base_url = os.getenv("INFERENCE_BASE_URL")
-    api_key = os.getenv("INFERENCE_API_KEY")
-    local_model = os.getenv("LOCAL_MODEL", "")
+    cfg = resolve_inference_config(force_refresh=True)
+    base_url = cfg.get("base_url") or ""
+    api_key = cfg.get("api_key") or ""
+    local_model = cfg.get("model") or ""
 
     if not base_url:
         return {
@@ -15,17 +23,16 @@ def check_inference() -> Dict[str, Any]:
         }
 
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-    
+
     try:
-        with httpx.Client(timeout=5.0) as client:
+        with httpx.Client(timeout=5.0, follow_redirects=False) as client:
             response = client.get(f"{base_url.rstrip('/')}/models", headers=headers)
             response.raise_for_status()
             data = response.json()
-            
-            # Expecting a list of models, handle different possible structures
+
             models_list = data if isinstance(data, list) else data.get("data", [])
             models_count = len(models_list)
-            
+
             model_loaded = False
             if local_model:
                 model_loaded = any(local_model in str(m.get("id", "")) for m in models_list)
@@ -36,9 +43,9 @@ def check_inference() -> Dict[str, Any]:
                 "inference_base_url": base_url,
                 "local_model": local_model,
                 "models_count": models_count,
-                "model_loaded": model_loaded
+                "model_loaded": model_loaded,
             }
-    except Exception as e:
+    except Exception as exc:
         return {
             "status": "disconnected",
             "service": "maestro-d-agent",
@@ -46,5 +53,5 @@ def check_inference() -> Dict[str, Any]:
             "local_model": local_model,
             "models_count": 0,
             "model_loaded": False,
-            "error": str(e),
+            "error": str(exc),
         }

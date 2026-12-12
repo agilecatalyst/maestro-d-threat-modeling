@@ -31,6 +31,12 @@ export interface DataFlow {
   target_entity: string;
 }
 
+export interface TrustBoundary {
+  purpose: string;
+  source_entity: string;
+  target_entity: string;
+}
+
 export interface ThreatSource {
   category: string;
   description: string;
@@ -38,6 +44,7 @@ export interface ThreatSource {
 }
 
 export interface Threat {
+  code?: string;
   name: string;
   stride_category: string;
   description: string;
@@ -60,16 +67,18 @@ export interface ThreatModelResult {
   updated_at?: string | null;
   input_description?: string | null;
   summary?: string;
+  visual_inventory?: string;
   assets?: Asset[];
   flows?: {
     data_flows?: DataFlow[];
-    trust_boundaries?: unknown[];
+    trust_boundaries?: TrustBoundary[];
     threat_sources?: ThreatSource[];
   };
   threats?: Threat[];
   meta?: {
     threat_count?: number;
     stride_counts?: Record<string, number>;
+    likelihood_counts?: Record<string, number>;
   };
   error?: string;
 }
@@ -80,4 +89,49 @@ export interface JobStatusResponse {
   detail?: Record<string, unknown> | null;
   updated_at?: string | null;
   retry?: number;
+}
+
+export interface ProviderPreset {
+  label: string;
+  base_url: string;
+  hint: string;
+}
+
+export interface InferenceSettings {
+  provider_preset: string;
+  base_url: string;
+  model: string;
+  has_api_key: boolean;
+  vision_enabled: boolean;
+  sentry_enabled_override: boolean;
+  sentry_base_url: string;
+  sentry_model: string;
+  has_sentry_api_key: boolean;
+  reasoning_effort: string;
+  source: string;
+  presets: Record<string, ProviderPreset>;
+}
+
+export interface InferenceSettingsUpdate {
+  provider_preset: string;
+  base_url: string;
+  model: string;
+  api_key?: string;
+  clear_api_key?: boolean;
+  vision_enabled: boolean;
+  sentry_enabled_override: boolean;
+  sentry_base_url?: string;
+  sentry_model?: string;
+  sentry_api_key?: string;
+  clear_sentry_api_key?: boolean;
+  reasoning_effort: string;
+}
+
+export interface InferenceTestResult {
+  ok: boolean;
+  reachable: boolean;
+  base_url: string;
+  latency_ms: number | null;
+  models: string[];
+  error: string | null;
 }

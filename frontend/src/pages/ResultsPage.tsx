@@ -111,10 +111,27 @@ export function ResultsPage() {
   }, [model?.threats]);
 
   const filteredThreats = useMemo(() => {
-    const threats = model?.threats ?? [];
+    const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
+    const threats = [...(model?.threats ?? [])].sort((a, b) => {
+      const ra = rank[(a.likelihood || "medium").toLowerCase()] ?? 1;
+      const rb = rank[(b.likelihood || "medium").toLowerCase()] ?? 1;
+      if (ra !== rb) return ra - rb;
+      return (a.code || a.name).localeCompare(b.code || b.name);
+    });
     if (!strideFilter) return threats;
     return threats.filter((t) => t.stride_category === strideFilter);
   }, [model?.threats, strideFilter]);
+
+  const likelihoodSummary = useMemo(() => {
+    const counts = { High: 0, Medium: 0, Low: 0 };
+    for (const t of model?.threats ?? []) {
+      const lvl = (t.likelihood || "Medium").toLowerCase();
+      if (lvl === "high") counts.High += 1;
+      else if (lvl === "low") counts.Low += 1;
+      else counts.Medium += 1;
+    }
+    return counts;
+  }, [model?.threats]);
 
   const handleRetry = async () => {
     if (!model) return;
@@ -147,7 +164,7 @@ export function ResultsPage() {
     setExportBusy(format);
     setError(null);
     try {
-      await downloadExport(id, format);
+      await downloadExport(id, format, model?.title);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Export failed");
     } finally {
@@ -226,13 +243,16 @@ export function ResultsPage() {
           <div>
             <h2>{model?.title || "Threat model"}</h2>
             <p className="subtitle" style={{ marginBottom: 0 }}>
-              <span style={{ fontFamily: "var(--mono)", fontSize: "0.82rem" }}>{id}</span>
+              {model?.application_type ? `${model.application_type} · ` : ""}
+              {model?.updated_at
+                ? `Updated ${new Date(model.updated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+                : "Local threat model"}
             </p>
           </div>
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             {canExport && isSentryEnabled() && (
               <button type="button" className="btn btn-primary" onClick={() => setSentryOpen(true)}>
-                AI
+                Spar with Sentry
               </button>
             )}
             <StateBadge state={state} />
@@ -292,19 +312,24 @@ export function ResultsPage() {
               </p>
             )}
 
-            {model.meta && (
+            {(model.meta || (model.threats?.length ?? 0) > 0) && (
               <div className="meta-grid">
                 <div className="meta-item">
-                  <span>Threats</span>
-                  <strong>{model.meta.threat_count ?? model.threats?.length ?? 0}</strong>
+                  <span>Total Threats</span>
+                  <strong>{model.meta?.threat_count ?? model.threats?.length ?? 0}</strong>
                 </div>
-                {model.meta.stride_counts &&
-                  Object.entries(model.meta.stride_counts).slice(0, 3).map(([k, v]) => (
-                    <div className="meta-item" key={k}>
-                      <span>{k}</span>
-                      <strong>{v}</strong>
-                    </div>
-                  ))}
+                <div className="meta-item">
+                  <span>High Likelihood</span>
+                  <strong style={{ color: "#fca5a5" }}>{likelihoodSummary.High}</strong>
+                </div>
+                <div className="meta-item">
+                  <span>Medium Likelihood</span>
+                  <strong style={{ color: "#fcd34d" }}>{likelihoodSummary.Medium}</strong>
+                </div>
+                <div className="meta-item">
+                  <span>Low Likelihood</span>
+                  <strong style={{ color: "#86efac" }}>{likelihoodSummary.Low}</strong>
+                </div>
               </div>
             )}
 
@@ -398,6 +423,31 @@ export function ResultsPage() {
                   })
                 ) : (
                   <p className="empty">No data flows yet.</p>
+                )}
+                {(model.flows?.trust_boundaries?.length ?? 0) > 0 && (
+                  <>
+                    <h3 style={{ marginTop: "1rem" }}>Trust boundaries</h3>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Source</th>
+                            <th>Target</th>
+                            <th>Boundary purpose</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {model.flows!.trust_boundaries!.map((boundary, idx) => (
+                            <tr key={`${boundary.source_entity}-${boundary.target_entity}-${idx}`}>
+                              <td>{boundary.source_entity}</td>
+                              <td>{boundary.target_entity}</td>
+                              <td>{boundary.purpose}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
                 {(model.flows?.threat_sources?.length ?? 0) > 0 && (
                   <>

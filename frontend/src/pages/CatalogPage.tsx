@@ -83,8 +83,8 @@ export function CatalogPage() {
             >
               <div style={{ flex: 1 }}>
                 <strong>{item.title || "Untitled model"}</strong>
-                <div className="id">{item.id}</div>
-                <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "0.35rem" }}>
+                <div style={{ fontSize: "0.84rem", color: "var(--text-muted)", marginTop: "0.3rem" }}>
+                  {item.application_type ? `${item.application_type} · ` : ""}
                   Updated {formatWhen(item.updated_at)}
                   {item.threat_count != null ? ` · ${item.threat_count} threats` : ""}
                 </div>

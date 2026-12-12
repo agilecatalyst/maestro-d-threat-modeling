@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class ThreatRecord(BaseModel):
+    code: Optional[str] = Field(default=None, description="Optional human-readable code e.g. TM-01")
     name: str
     stride_category: str
     description: str

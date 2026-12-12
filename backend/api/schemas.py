@@ -17,6 +17,7 @@ class StartThreatModelRequest(BaseModel):
 
 
 class ThreatItem(BaseModel):
+    code: Optional[str] = None
     name: str
     stride_category: str
     description: str
