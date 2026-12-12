@@ -44,12 +44,13 @@ def run_assets(
     assets_list = None
     try:
         prompt = (
-            "You are a security architect. Identify ALL key system assets, components, data stores, "
-            "and external entities for STRIDE threat modeling.\n"
+            "You are a security architect. Identify the distinct system assets, services, data stores, "
+            "and external entities for STRIDE threat modeling (typically 6-14 core components; "
+            "do NOT list arrows, messages, or duplicate sub-labels as separate assets).\n"
             "Do NOT use Markdown bolding (**) or backticks in names or descriptions.\n\n"
             f"Summary:\n{summary_text}{inventory_block}\n\n"
             f"Application type: {application_type or 'Web App'}\n\n"
-            "Format EACH item strictly as a 4-line block:\n"
+            "Format EACH item strictly as a 4-line block (1 short sentence per description):\n"
             "Type: Asset | Entity\n"
             "Name: <component or actor name>\n"
             "Description: <concise plain-text role and data handled>\n"

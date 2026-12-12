@@ -240,3 +240,38 @@ def test_sentry_prompt_no_truncation_and_clear_session():
     assert "WAF + mTLS boundary" in prompt
     assert "TM-24" in prompt
     assert "nullius in verba" in prompt.lower()
+
+
+# ── 6. Smart gap_analysis substring asset matching ──────────────────────────
+
+def test_gap_analysis_matches_compound_targets_and_parenthetical_assets():
+    if str(AGENT_DIR) not in sys.path:
+        sys.path.insert(0, str(AGENT_DIR))
+    import threat_catalog as threat_catalog_mod
+    import threat_tools
+    import threats_schema
+
+    catalog = threat_catalog_mod.ThreatCatalog()
+    cats = ["Spoofing", "Tampering", "Information Disclosure", "Elevation of Privilege", "Denial of Service"]
+    rows = [
+        threats_schema.Threat(
+            name=f"Threat {i} on Order API",
+            stride_category=cats[i % len(cats)],
+            description="desc",
+            target="Order API, Payment Service, Web Application",
+            source="External",
+            likelihood="High",
+            impact="High",
+            mitigations=["mTLS"],
+            prerequisites=[],
+            vector="HTTPS",
+        )
+        for i in range(8)
+    ]
+    catalog.add(threats_schema.ThreatsList(threats=rows))
+    gap = threat_tools.gap_analysis(
+        catalog,
+        asset_names=["Web Application (Web Tier)", "Order API", "Payment Service", "Order Database"],
+    )
+    assert gap.stop is True
+    assert gap.findings == []

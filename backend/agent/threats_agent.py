@@ -66,7 +66,8 @@ def _build_context_prompt(
         prompt += f"\nAlready identified threats (DO NOT duplicate these):\n{already}\n"
 
     prompt += (
-        "\nReturn 5-8 NEW, distinct threats as a JSON array (no extra wrapper prose).\n"
+        "\nReturn 5-7 NEW, distinct, high-impact threats as a compact JSON array (no wrapper prose).\n"
+        "Keep descriptions to 1-2 crisp sentences and include 3-4 concrete, actionable mitigations per threat.\n"
         "Each threat object needs: name, stride_category, description, target, source, "
         "likelihood (Low|Medium|High), impact, mitigations (list of concrete controls), "
         "prerequisites (list), vector.\n"
@@ -90,7 +91,7 @@ def run_threats_agent(
 ) -> ThreatCatalog:
     catalog = ThreatCatalog()
     asset_names = [item.get("name", "") for item in assets if item.get("name")]
-    max_iterations = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "3"))
+    max_iterations = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "2"))
     gap_findings: Optional[List[str]] = None
 
     for iteration in range(max_iterations):

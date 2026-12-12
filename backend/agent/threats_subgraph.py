@@ -18,7 +18,7 @@ from threats_text_parser import parse_threats_list_from_text
 
 logger = logging.getLogger(__name__)
 
-MAX_ITERATIONS = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "3"))
+MAX_ITERATIONS = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "2"))
 
 
 class ThreatsGraphState(TypedDict, total=False):

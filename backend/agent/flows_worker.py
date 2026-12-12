@@ -73,12 +73,13 @@ def run_flows(job_id: str, description: Optional[str] = None):
     flows_list = None
     try:
         prompt = (
-            "You are a security architect. Identify ALL concrete data flows, trust boundaries, "
-            "and realistic threat actor categories for this architecture.\n"
-            "Do NOT use Markdown bolding (**) or backticks inside field values.\n\n"
+            "You are a security architect. Identify the primary data flows (typically 6-14), "
+            "key trust boundaries (typically 4-8 distinct zone crossings), "
+            "and 4-6 realistic threat actor categories for this architecture.\n"
+            "Keep each description concise (1 crisp sentence) and do NOT use Markdown bolding (**) or backticks.\n\n"
             f"Summary:\n{summary_text}{inventory_block}\n\n"
             f"Known assets and entities:\n{asset_lines}\n\n"
-            "Return every data flow, every trust boundary crossing, and a Threat Actors table using EXACTLY these formats:\n"
+            "Return flows, trust boundaries, and a Threat Actors table using EXACTLY these formats:\n"
             "<data_flow>\n"
             "flow_description: <protocol, endpoint/action, and data transferred>\n"
             "source_entity: <exact asset/entity name>\n"
@@ -93,7 +94,7 @@ def run_flows(job_id: str, description: Optional[str] = None):
             "| Category | Description | Examples |\n"
             "| --- | --- | --- |\n"
         )
-        response = get_chat_model(max_tokens=3072).invoke([HumanMessage(content=prompt)])
+        response = get_chat_model(max_tokens=4096).invoke([HumanMessage(content=prompt)])
         flows_list = parse_flows_list_from_text(extract_response_text(response.content))
     except Exception as exc:
         logger.warning("Flows LLM failed for %s: %s", job_id, exc)
