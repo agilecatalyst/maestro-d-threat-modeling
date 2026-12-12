@@ -10,8 +10,7 @@ Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIR
 
 ## Credits
 
-Inspired by AWS Threat Designer · Envisioned by **Maître D** ·  
-Designed & architected with **Maestro Data** ·  
+Inspired by AWS Threat Designer · Co-created by **Dirk Verstraete (Maître D)** and multiple other alternative intelligences to amplify the implementations ·  
 Built for local inference on Apple Silicon & OpenAI-compatible servers (`llama.cpp`, LM Studio, Ollama, MLX).
 
 See [NOTICE](NOTICE) for formal attribution. AWS Threat Designer is a trademark of Amazon.com, Inc.; this project is not affiliated with AWS.
