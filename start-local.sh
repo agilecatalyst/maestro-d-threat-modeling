@@ -145,6 +145,8 @@ if [[ "$NO_FRONTEND" -eq 0 ]]; then
     (cd "$ROOT/frontend" && npm install)
   fi
   echo "==> Starting Frontend (http://127.0.0.1:${FRONTEND_PORT})..."
+  VITE_FIFO="$RUN_DIR/vite.stdin"
+  [[ -p "$VITE_FIFO" ]] || mkfifo "$VITE_FIFO"
   (
     trap '' HUP
     cd "$ROOT/frontend"
@@ -153,7 +155,7 @@ if [[ "$NO_FRONTEND" -eq 0 ]]; then
     export VITE_SENTRY_BASE_URL="/sentry"
     export VITE_PROXY_API_TARGET="http://127.0.0.1:${API_PORT}"
     export VITE_PROXY_SENTRY_TARGET="http://127.0.0.1:${SENTRY_PORT}"
-    exec "$ROOT/frontend/node_modules/.bin/vite" --host 127.0.0.1 --port "$FRONTEND_PORT" </dev/null
+    exec "$ROOT/frontend/node_modules/.bin/vite" --host 127.0.0.1 --port "$FRONTEND_PORT" <>"$VITE_FIFO"
   ) >"$RUN_DIR/frontend.log" 2>&1 &
   echo "frontend:$!" >> "$RUN_DIR/pids"
 fi
