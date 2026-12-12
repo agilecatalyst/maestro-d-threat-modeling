@@ -117,22 +117,25 @@ fi
 
 echo "==> Starting API (http://127.0.0.1:${API_PORT})..."
 (
+  trap '' HUP
   cd "$ROOT/backend/api"
-  exec nohup "$VENV_DIR/bin/uvicorn" main:app --host 127.0.0.1 --port "$API_PORT" </dev/null
+  exec "$VENV_DIR/bin/uvicorn" main:app --host 127.0.0.1 --port "$API_PORT" </dev/null
 ) >"$RUN_DIR/api.log" 2>&1 &
 echo "api:$!" >> "$RUN_DIR/pids"
 
 echo "==> Starting Agent (http://127.0.0.1:${AGENT_PORT})..."
 (
+  trap '' HUP
   cd "$ROOT/backend/agent"
-  exec nohup "$VENV_DIR/bin/uvicorn" main:app --host 127.0.0.1 --port "$AGENT_PORT" </dev/null
+  exec "$VENV_DIR/bin/uvicorn" main:app --host 127.0.0.1 --port "$AGENT_PORT" </dev/null
 ) >"$RUN_DIR/agent.log" 2>&1 &
 echo "agent:$!" >> "$RUN_DIR/pids"
 
 echo "==> Starting Sentry (http://127.0.0.1:${SENTRY_PORT})..."
 (
+  trap '' HUP
   cd "$ROOT/backend/sentry"
-  exec nohup "$VENV_DIR/bin/uvicorn" main:app --host 127.0.0.1 --port "$SENTRY_PORT" </dev/null
+  exec "$VENV_DIR/bin/uvicorn" main:app --host 127.0.0.1 --port "$SENTRY_PORT" </dev/null
 ) >"$RUN_DIR/sentry.log" 2>&1 &
 echo "sentry:$!" >> "$RUN_DIR/pids"
 
@@ -143,13 +146,14 @@ if [[ "$NO_FRONTEND" -eq 0 ]]; then
   fi
   echo "==> Starting Frontend (http://127.0.0.1:${FRONTEND_PORT})..."
   (
+    trap '' HUP
     cd "$ROOT/frontend"
     export VITE_APP_ENDPOINT=""
     export VITE_SENTRY_ENABLED="true"
     export VITE_SENTRY_BASE_URL="/sentry"
     export VITE_PROXY_API_TARGET="http://127.0.0.1:${API_PORT}"
     export VITE_PROXY_SENTRY_TARGET="http://127.0.0.1:${SENTRY_PORT}"
-    exec nohup "$ROOT/frontend/node_modules/.bin/vite" --host 127.0.0.1 --port "$FRONTEND_PORT" </dev/null
+    exec "$ROOT/frontend/node_modules/.bin/vite" --host 127.0.0.1 --port "$FRONTEND_PORT" </dev/null
   ) >"$RUN_DIR/frontend.log" 2>&1 &
   echo "frontend:$!" >> "$RUN_DIR/pids"
 fi
