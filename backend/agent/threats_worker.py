@@ -75,6 +75,7 @@ def run_threats(job_id: str, description: Optional[str] = None):
             assets,
             flows,
             visual_inventory=visual_inventory,
+            job_id=str(job_id),
         )
         if catalog.count() < 3:
             logger.warning("Threats agent produced %s threats; using fallback", catalog.count())

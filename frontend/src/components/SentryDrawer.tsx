@@ -27,7 +27,7 @@ export function SentryDrawer({ open, threatModelId, model, onClose, onCatalogCha
       setMessages([
         {
           role: "assistant",
-          text: "I'm Sentry — ask about gaps, mitigations, or tell me to add or refine threats.",
+          text: "I'm Sentry, the house security critic (nullius in verba). Point me at any TM-xx threat, challenge a finding, or tell me why you think a control is already covered — I won't let a weak assumption leave the kitchen.",
         },
       ]);
     }
@@ -74,7 +74,7 @@ export function SentryDrawer({ open, threatModelId, model, onClose, onCatalogCha
       <div className="sentry-header">
         <div>
           <strong>Sentry</strong>
-          <p className="subtitle" style={{ margin: 0 }}>AI security assistant</p>
+          <p className="subtitle" style={{ margin: 0 }}>House Security Critic · Nullius in Verba</p>
         </div>
         <div className="actions-row" style={{ margin: 0 }}>
           <button type="button" className="btn btn-ghost" onClick={() => void handleClear()}>

@@ -4,9 +4,12 @@ export type JobState =
   | "SUMMARIZED"
   | "ASSETS_DONE"
   | "FLOWS_DONE"
+  | "THREATS_RUNNING"
   | "THREATS_DONE"
   | "COMPLETE"
   | "FAILED";
+
+export type ThreatStatus = "open" | "mitigated" | "accepted" | "out_of_scope";
 
 export interface ThreatModelListItem {
   id: string;
@@ -16,6 +19,10 @@ export interface ThreatModelListItem {
   application_type?: string | null;
   updated_at?: string | null;
   threat_count?: number | null;
+  high_count?: number;
+  medium_count?: number;
+  low_count?: number;
+  reviewed_count?: number;
 }
 
 export interface Asset {
@@ -45,6 +52,7 @@ export interface ThreatSource {
 
 export interface Threat {
   code?: string;
+  status?: ThreatStatus;
   name: string;
   stride_category: string;
   description: string;
@@ -79,7 +87,9 @@ export interface ThreatModelResult {
     threat_count?: number;
     stride_counts?: Record<string, number>;
     likelihood_counts?: Record<string, number>;
+    triage_counts?: Record<string, number>;
   };
+  threat_iteration?: number;
   error?: string;
 }
 

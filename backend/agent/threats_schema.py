@@ -28,6 +28,7 @@ STRIDE_VALUES = [
 
 class Threat(BaseModel):
     code: Optional[str] = Field(default=None, description="Human-readable threat ID e.g. TM-01")
+    status: Optional[str] = Field(default="open", description="Triage status: open|mitigated|accepted|out_of_scope")
     name: Annotated[str, Field(description="Concise threat name")]
     stride_category: Annotated[StrideCategory, Field(description="STRIDE category")]
     description: Annotated[str, Field(description="Threat grammar description")]

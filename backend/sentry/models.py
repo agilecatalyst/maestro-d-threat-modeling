@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 class ThreatRecord(BaseModel):
     code: Optional[str] = Field(default=None, description="Optional human-readable code e.g. TM-01")
+    status: Optional[str] = Field(default="open", description="Triage status: open|mitigated|accepted|out_of_scope")
     name: str
     stride_category: str
     description: str

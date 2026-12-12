@@ -12,15 +12,25 @@ import {
   retryThreatModel,
   diagramFileUrl,
 } from "../api/client";
+import { DiagramLightbox } from "../components/DiagramLightbox";
 import { PipelineProgress } from "../components/PipelineProgress";
 import { StateBadge } from "../components/Layout";
 import { SentryDrawer } from "../components/SentryDrawer";
 import { ThreatCard } from "../components/ThreatCard";
 import { ThreatEditorModal } from "../components/ThreatEditorModal";
 import { isSentryEnabled } from "../config";
-import type { DataFlow, Threat, ThreatModelResult } from "../types";
+import type { DataFlow, Threat, ThreatModelResult, ThreatStatus } from "../types";
 
 type Tab = "summary" | "assets" | "flows" | "threats";
+
+const STRIDE_COLORS: Record<string, string> = {
+  Spoofing: "#a78bfa",
+  Tampering: "#f87171",
+  Repudiation: "#60a5fa",
+  "Information Disclosure": "#fb923c",
+  "Denial of Service": "#facc15",
+  "Elevation of Privilege": "#4ade80",
+};
 
 export function ResultsPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,7 +50,11 @@ export function ResultsPage() {
   const [flowScanBusy, setFlowScanBusy] = useState<string | null>(null);
   const [mutationBusy, setMutationBusy] = useState(false);
   const [strideFilter, setStrideFilter] = useState<string | null>(null);
+  const [highOnly, setHighOnly] = useState(false);
   const [retryBusy, setRetryBusy] = useState(false);
+  const [pinDiagram, setPinDiagram] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [expandedCodes, setExpandedCodes] = useState<Record<string, boolean>>({});
 
   const load = async (modelId: string) => {
     const data = await getThreatModel(modelId);
@@ -64,7 +78,7 @@ export function ResultsPage() {
               (state) => {
                 if (!cancelled) setLiveState(state);
               },
-              2500,
+              2000,
               POLL_TIMEOUT_MS,
               (status) => {
                 if (!cancelled) {
@@ -104,23 +118,38 @@ export function ResultsPage() {
   const canEdit = state === "COMPLETE" || state === "THREATS_DONE";
   const isFailed = state === "FAILED";
   const showBody = model && (!loading || (shouldPoll && isRunning));
+  const diagramUrl = id && model?.diagram_path ? diagramFileUrl(id) : null;
 
-  const strideCategories = useMemo(() => {
-    const cats = new Set((model?.threats ?? []).map((t) => t.stride_category));
-    return Array.from(cats).sort();
+  const strideCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of model?.threats ?? []) {
+      counts[t.stride_category] = (counts[t.stride_category] || 0) + 1;
+    }
+    return counts;
   }, [model?.threats]);
 
-  const filteredThreats = useMemo(() => {
+  const strideCategories = useMemo(
+    () => Object.keys(strideCounts).sort(),
+    [strideCounts],
+  );
+
+  const sortedThreats = useMemo(() => {
     const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
-    const threats = [...(model?.threats ?? [])].sort((a, b) => {
+    return [...(model?.threats ?? [])].sort((a, b) => {
       const ra = rank[(a.likelihood || "medium").toLowerCase()] ?? 1;
       const rb = rank[(b.likelihood || "medium").toLowerCase()] ?? 1;
       if (ra !== rb) return ra - rb;
       return (a.code || a.name).localeCompare(b.code || b.name);
     });
-    if (!strideFilter) return threats;
-    return threats.filter((t) => t.stride_category === strideFilter);
-  }, [model?.threats, strideFilter]);
+  }, [model?.threats]);
+
+  const filteredThreats = useMemo(() => {
+    return sortedThreats.filter((t) => {
+      if (strideFilter && t.stride_category !== strideFilter) return false;
+      if (highOnly && (t.likelihood || "").toLowerCase() !== "high") return false;
+      return true;
+    });
+  }, [sortedThreats, strideFilter, highOnly]);
 
   const likelihoodSummary = useMemo(() => {
     const counts = { High: 0, Medium: 0, Low: 0 };
@@ -132,6 +161,25 @@ export function ResultsPage() {
     }
     return counts;
   }, [model?.threats]);
+
+  const reviewedCount = useMemo(
+    () => (model?.threats ?? []).filter((t) => t.status && t.status !== "open").length,
+    [model?.threats],
+  );
+
+  const totalThreats = model?.threats?.length ?? 0;
+  const allExpanded =
+    filteredThreats.length > 0 &&
+    filteredThreats.every((t) => Boolean(expandedCodes[t.code || t.name]));
+
+  const toggleAllThreats = () => {
+    const nextOpen = !allExpanded;
+    const nextMap: Record<string, boolean> = { ...expandedCodes };
+    for (const t of filteredThreats) {
+      nextMap[t.code || t.name] = nextOpen;
+    }
+    setExpandedCodes(nextMap);
+  };
 
   const handleRetry = async () => {
     if (!model) return;
@@ -198,8 +246,22 @@ export function ResultsPage() {
     }
   };
 
+  const handleStatusChange = async (threat: Threat, nextStatus: ThreatStatus) => {
+    if (!id) return;
+    setMutationBusy(true);
+    setError(null);
+    try {
+      const result = await mutateThreats(id, "update", [{ ...threat, status: nextStatus }]);
+      applyMutationResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update triage status");
+    } finally {
+      setMutationBusy(false);
+    }
+  };
+
   const handleDeleteThreat = async (threat: Threat) => {
-    if (!id || !window.confirm(`Delete "${threat.name}"?`)) return;
+    if (!id || !window.confirm(`Delete "${threat.code ? `${threat.code} · ` : ""}${threat.name}"?`)) return;
     setMutationBusy(true);
     setError(null);
     try {
@@ -227,7 +289,7 @@ export function ResultsPage() {
       if (result.added > 0) {
         setTab("threats");
       } else {
-        setError("No new threats found for this flow — try Sentry or add manually.");
+        setError("No new threats found for this flow — ask Sentry to dig deeper or add manually.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Flow scan failed");
@@ -236,330 +298,518 @@ export function ResultsPage() {
     }
   };
 
+  const showPinnedRail = pinDiagram && diagramUrl && tab !== "summary" && !sentryOpen;
+
   return (
     <div className={`results-layout ${sentryOpen ? "with-sentry" : ""}`}>
       <section className="panel results-main">
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
+        {/* Executive Workbench Header */}
+        <div className="workbench-header">
           <div>
-            <h2>{model?.title || "Threat model"}</h2>
-            <p className="subtitle" style={{ marginBottom: 0 }}>
-              {model?.application_type ? `${model.application_type} · ` : ""}
-              {model?.updated_at
-                ? `Updated ${new Date(model.updated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-                : "Local threat model"}
-            </p>
+            <div className="workbench-breadcrumb">
+              <Link to="/">← House Ledger</Link>
+              <span>·</span>
+              <span>{model?.application_type || "hybrid"}</span>
+              {model?.updated_at && (
+                <>
+                  <span>·</span>
+                  <span>
+                    Updated{" "}
+                    {new Date(model.updated_at).toLocaleString(undefined, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </span>
+                </>
+              )}
+            </div>
+            <h2 style={{ margin: "0.2rem 0 0" }}>{model?.title || "Threat model"}</h2>
           </div>
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+
+          <div className="workbench-toolbar">
+            {canExport && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={exportBusy !== null}
+                  onClick={() => void handleExport("pdf")}
+                >
+                  {exportBusy === "pdf" ? "Plating PDF…" : "Download PDF"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={exportBusy !== null}
+                  onClick={() => void handleExport("json")}
+                >
+                  {exportBusy === "json" ? "Exporting…" : "JSON"}
+                </button>
+              </>
+            )}
             {canExport && isSentryEnabled() && (
-              <button type="button" className="btn btn-primary" onClick={() => setSentryOpen(true)}>
-                Spar with Sentry
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setSentryOpen((prev) => !prev)}
+              >
+                {sentryOpen ? "Hide Sentry" : "Spar with Sentry"}
               </button>
             )}
             <StateBadge state={state} />
           </div>
         </div>
 
-      {error && <div className="error-banner">{error}</div>}
+        {error && <div className="error-banner">{error}</div>}
 
-      {canEdit && (
-        <p className="review-disclaimer">
-          AI-generated starting point — review all threats and mitigations before backlog or audit use.
-          See <a href="https://github.com/agilecatalyst/maestro-d-threat-modeling/blob/main/SECURITY.md" target="_blank" rel="noreferrer">SECURITY.md</a>
-          {" · "}
-          <a href="https://github.com/agilecatalyst/maestro-d-threat-modeling/blob/main/NOTICE" target="_blank" rel="noreferrer">NOTICE</a>
-          {" · "}
-          <a href="https://github.com/agilecatalyst/maestro-d-threat-modeling/blob/main/LICENSE" target="_blank" rel="noreferrer">Apache-2.0</a>
-        </p>
-      )}
+        {/* The Kitchen Pass — shown ONLY while running or failed */}
+        <PipelineProgress state={state} error={model?.error} model={model} />
 
-      {(loading && !model) || (shouldPoll && isRunning && !model?.summary && !model?.assets?.length) ? (
-          <>
-            <PipelineProgress state={liveState} error={model?.error} />
-            <div className="empty">
-              <div className="spinner" style={{ margin: "0 auto 0.75rem" }} />
-              {isRunning
-                ? `Agent is analyzing (${liveState.replace(/_/g, " ").toLowerCase()})…`
-                : "Loading results…"}
-            </div>
-          </>
-        ) : null}
+        {isFailed && model && (
+          <div className="actions-row" style={{ marginTop: "0.75rem" }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={retryBusy || !model.input_description}
+              onClick={() => void handleRetry()}
+            >
+              {retryBusy ? "Re-firing…" : "Retry pipeline"}
+            </button>
+            {!model.input_description && (
+              <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                No saved description — start a new model from the wizard.
+              </span>
+            )}
+          </div>
+        )}
+
+        {loading && !model && !shouldPoll && (
+          <div className="empty">
+            <div className="spinner" style={{ margin: "0 auto 0.75rem" }} />
+            Loading threat model…
+          </div>
+        )}
 
         {showBody && model && (
           <>
-            <PipelineProgress state={state} error={model.error} />
+            {/* Tabs + Pin Diagram toggle */}
+            <div className="tabs-bar">
+              <div className="tabs" role="tablist" aria-label="Threat model views">
+                {(
+                  [
+                    ["summary", "Overview"],
+                    ["assets", `Assets (${model.assets?.length ?? 0})`],
+                    ["flows", `Flows & Boundaries (${model.flows?.data_flows?.length ?? 0})`],
+                    ["threats", `Threats (${totalThreats})`],
+                  ] as [Tab, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    className={`tab ${tab === key ? "active" : ""}`}
+                    onClick={() => setTab(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
 
-            {isFailed && (
-              <div className="actions-row" style={{ marginTop: "0.75rem" }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={retryBusy || !model.input_description}
-                  onClick={() => void handleRetry()}
-                >
-                  {retryBusy ? "Retrying…" : "Retry pipeline"}
-                </button>
-                {!model.input_description && (
-                  <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                    No saved description — start a new model from the wizard.
+              <div className="tabs-tools">
+                {totalThreats > 0 && (
+                  <span className="triage-progress" title="Architect review progress">
+                    {reviewedCount}/{totalThreats} reviewed
                   </span>
                 )}
+                {diagramUrl && tab !== "summary" && !sentryOpen && (
+                  <button
+                    type="button"
+                    className={`btn btn-ghost btn-sm ${pinDiagram ? "active-pill" : ""}`}
+                    onClick={() => setPinDiagram((v) => !v)}
+                  >
+                    {pinDiagram ? "Unpin diagram" : "Pin diagram"}
+                  </button>
+                )}
               </div>
-            )}
-
-            {isRunning && (
-              <p className="subtitle" style={{ marginTop: "0.75rem" }}>
-                Partial results below — pipeline still running ({liveState.replace(/_/g, " ").toLowerCase()}).
-              </p>
-            )}
-
-            {(model.meta || (model.threats?.length ?? 0) > 0) && (
-              <div className="meta-grid">
-                <div className="meta-item">
-                  <span>Total Threats</span>
-                  <strong>{model.meta?.threat_count ?? model.threats?.length ?? 0}</strong>
-                </div>
-                <div className="meta-item">
-                  <span>High Likelihood</span>
-                  <strong style={{ color: "#fca5a5" }}>{likelihoodSummary.High}</strong>
-                </div>
-                <div className="meta-item">
-                  <span>Medium Likelihood</span>
-                  <strong style={{ color: "#fcd34d" }}>{likelihoodSummary.Medium}</strong>
-                </div>
-                <div className="meta-item">
-                  <span>Low Likelihood</span>
-                  <strong style={{ color: "#86efac" }}>{likelihoodSummary.Low}</strong>
-                </div>
-              </div>
-            )}
-
-            <div className="tabs">
-              {(["summary", "assets", "flows", "threats"] as Tab[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`tab ${tab === key ? "active" : ""}`}
-                  onClick={() => setTab(key)}
-                >
-                  {key.charAt(0).toUpperCase() + key.slice(1)}
-                  {key === "threats" && model.threats ? ` (${model.threats.length})` : ""}
-                </button>
-              ))}
             </div>
 
-            {tab === "summary" && (
-              <div>
-                {id && model.diagram_path && (
-                  <img
-                    src={diagramFileUrl(id)}
-                    alt="Architecture diagram"
-                    style={{
-                      maxWidth: "100%",
-                      maxHeight: 280,
-                      borderRadius: 8,
-                      marginBottom: "1rem",
-                      border: "1px solid var(--border)",
-                    }}
-                  />
-                )}
-                {model.summary ? (
-                  <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.65 }}>{model.summary}</p>
-                ) : (
-                  <p className="empty">No summary yet.</p>
-                )}
-              </div>
-            )}
+            <div className={`workbench-body ${showPinnedRail ? "with-pinned-diagram" : ""}`}>
+              <div className="workbench-content">
+                {/* OVERVIEW TAB — 2-column Architect Layout */}
+                {tab === "summary" && (
+                  <div className="overview-grid">
+                    {diagramUrl && (
+                      <div className="diagram-card">
+                        <div className="diagram-card-head">
+                          <span className="kicker-tag">Architecture Blueprint</span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setLightboxOpen(true)}
+                          >
+                            Zoom ⤢
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="diagram-zoom-trigger"
+                          onClick={() => setLightboxOpen(true)}
+                          aria-label="Open full-screen architecture diagram"
+                        >
+                          <img src={diagramUrl} alt="Architecture diagram" />
+                        </button>
+                      </div>
+                    )}
 
-            {tab === "assets" && (
-              <div className="table-wrap">
-                {(model.assets?.length ?? 0) > 0 ? (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Type</th>
-                        <th>Name</th>
-                        <th>Criticality</th>
-                        <th>Description</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {model.assets!.map((asset) => (
-                        <tr key={asset.name}>
-                          <td>{asset.type}</td>
-                          <td>{asset.name}</td>
-                          <td>{asset.criticality}</td>
-                          <td>{asset.description}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p className="empty">No assets identified.</p>
-                )}
-              </div>
-            )}
+                    <div className="overview-side">
+                      <div className="meta-grid compact">
+                        <div className="meta-item">
+                          <span>Total Threats</span>
+                          <strong>{totalThreats}</strong>
+                        </div>
+                        <div className="meta-item">
+                          <span>High</span>
+                          <strong style={{ color: "#fca5a5" }}>{likelihoodSummary.High}</strong>
+                        </div>
+                        <div className="meta-item">
+                          <span>Medium</span>
+                          <strong style={{ color: "#fcd34d" }}>{likelihoodSummary.Medium}</strong>
+                        </div>
+                        <div className="meta-item">
+                          <span>Low</span>
+                          <strong style={{ color: "#86efac" }}>{likelihoodSummary.Low}</strong>
+                        </div>
+                      </div>
 
-            {tab === "flows" && (
-              <div className="grid-cards">
-                {(model.flows?.data_flows?.length ?? 0) > 0 ? (
-                  model.flows!.data_flows!.map((flow, index) => {
-                    const scanKey = `${flow.source_entity}-${flow.target_entity}`;
-                    return (
-                      <div className="threat-card" key={`${flow.source_entity}-${index}`}>
-                        <h3>{flow.source_entity} → {flow.target_entity}</h3>
-                        <p>{flow.flow_description}</p>
+                      {totalThreats > 0 && (
+                        <div className="stride-meter" aria-label="STRIDE distribution">
+                          <div className="stride-meter-bar">
+                            {Object.entries(strideCounts).map(([cat, count]) => (
+                              <span
+                                key={cat}
+                                title={`${cat}: ${count}`}
+                                style={{
+                                  width: `${(count / totalThreats) * 100}%`,
+                                  background: STRIDE_COLORS[cat] || "var(--accent)",
+                                }}
+                              />
+                            ))}
+                          </div>
+                          <div className="stride-meter-legend">
+                            {Object.entries(strideCounts).map(([cat, count]) => (
+                              <button
+                                key={cat}
+                                type="button"
+                                className="legend-chip"
+                                onClick={() => {
+                                  setStrideFilter(cat);
+                                  setTab("threats");
+                                }}
+                              >
+                                <i style={{ background: STRIDE_COLORS[cat] || "var(--accent)" }} />
+                                {cat} ({count})
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="summary-card">
+                        <span className="kicker-tag">Executive Summary</span>
+                        {model.summary ? (
+                          <p className="summary-prose">{model.summary}</p>
+                        ) : (
+                          <p className="empty" style={{ padding: "1rem 0" }}>
+                            Waiting for Vision summary…
+                          </p>
+                        )}
+                      </div>
+
+                      {model.visual_inventory && (
+                        <details className="chefs-note-box">
+                          <summary>Chef&apos;s Note — Visual Inventory &amp; Observed Blind Spots</summary>
+                          <pre className="inventory-pre">{model.visual_inventory}</pre>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* ASSETS TAB */}
+                {tab === "assets" && (
+                  <div className="table-wrap">
+                    {(model.assets?.length ?? 0) > 0 ? (
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Type</th>
+                            <th>Component</th>
+                            <th>Criticality</th>
+                            <th>Role &amp; Data Handled</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {model.assets!.map((asset) => (
+                            <tr key={asset.name}>
+                              <td>{asset.type}</td>
+                              <td>
+                                <strong>{asset.name}</strong>
+                              </td>
+                              <td>
+                                <span
+                                  className={`risk-badge risk-${(asset.criticality || "medium").toLowerCase()}`}
+                                >
+                                  {asset.criticality}
+                                </span>
+                              </td>
+                              <td>{asset.description}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <p className="empty">No assets identified yet.</p>
+                    )}
+                  </div>
+                )}
+
+                {/* FLOWS & BOUNDARIES TAB */}
+                {tab === "flows" && (
+                  <div className="grid-cards">
+                    {(model.flows?.trust_boundaries?.length ?? 0) > 0 && (
+                      <div className="subsection-block">
+                        <h3 className="subsection-title">
+                          Trust Boundaries ({model.flows!.trust_boundaries!.length})
+                        </h3>
+                        <div className="table-wrap">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Source Zone</th>
+                                <th>Target Zone</th>
+                                <th>Security Boundary Purpose</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {model.flows!.trust_boundaries!.map((boundary, idx) => (
+                                <tr key={`${boundary.source_entity}-${boundary.target_entity}-${idx}`}>
+                                  <td>
+                                    <strong>{boundary.source_entity}</strong>
+                                  </td>
+                                  <td>
+                                    <strong>{boundary.target_entity}</strong>
+                                  </td>
+                                  <td>{boundary.purpose}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="subsection-block">
+                      <h3 className="subsection-title">
+                        Data Flows ({model.flows?.data_flows?.length ?? 0})
+                      </h3>
+                      {(model.flows?.data_flows?.length ?? 0) > 0 ? (
+                        <div className="grid-cards">
+                          {model.flows!.data_flows!.map((flow, index) => {
+                            const scanKey = `${flow.source_entity}-${flow.target_entity}`;
+                            return (
+                              <div className="flow-row-card" key={`${flow.source_entity}-${index}`}>
+                                <div>
+                                  <div className="flow-route">
+                                    {flow.source_entity} <span>→</span> {flow.target_entity}
+                                  </div>
+                                  <p className="flow-desc">{flow.flow_description}</p>
+                                </div>
+                                {canEdit && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    disabled={flowScanBusy !== null || mutationBusy}
+                                    onClick={() => void handleScanFlow(flow)}
+                                  >
+                                    {flowScanBusy === scanKey ? "Scanning…" : "Scan flow"}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="empty">No data flows yet.</p>
+                      )}
+                    </div>
+
+                    {(model.flows?.threat_sources?.length ?? 0) > 0 && (
+                      <div className="subsection-block">
+                        <h3 className="subsection-title">Threat Actors</h3>
+                        <div className="table-wrap">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Category</th>
+                                <th>Description</th>
+                                <th>Examples</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {model.flows!.threat_sources!.map((source) => (
+                                <tr key={source.category}>
+                                  <td>
+                                    <strong>{source.category}</strong>
+                                  </td>
+                                  <td>{source.description}</td>
+                                  <td>{source.example}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* THREATS TAB — Compact Scannable Accordion + Triage */}
+                {tab === "threats" && (
+                  <>
+                    <div className="threats-toolbar">
+                      <div className="filter-pills" role="group" aria-label="Filter threats">
+                        <button
+                          type="button"
+                          className={`filter-pill ${strideFilter === null && !highOnly ? "active" : ""}`}
+                          onClick={() => {
+                            setStrideFilter(null);
+                            setHighOnly(false);
+                          }}
+                        >
+                          All ({totalThreats})
+                        </button>
+                        <button
+                          type="button"
+                          className={`filter-pill high-pill ${highOnly ? "active" : ""}`}
+                          onClick={() => setHighOnly((v) => !v)}
+                        >
+                          High only ({likelihoodSummary.High})
+                        </button>
+                        {strideCategories.map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            className={`filter-pill ${strideFilter === cat ? "active" : ""}`}
+                            onClick={() => setStrideFilter((prev) => (prev === cat ? null : cat))}
+                          >
+                            {cat} ({strideCounts[cat]})
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="threats-toolbar-actions">
+                        {filteredThreats.length > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-expanded={allExpanded}
+                            onClick={toggleAllThreats}
+                          >
+                            {allExpanded ? "Collapse all" : "Expand all"}
+                          </button>
+                        )}
                         {canEdit && (
                           <button
                             type="button"
-                            className="btn btn-ghost"
-                            disabled={flowScanBusy !== null || mutationBusy}
-                            onClick={() => void handleScanFlow(flow)}
+                            className="btn btn-primary btn-sm"
+                            disabled={mutationBusy}
+                            onClick={openAddThreat}
                           >
-                            {flowScanBusy === scanKey ? "Scanning…" : "Find threats for this flow"}
+                            + Add threat
                           </button>
                         )}
                       </div>
-                    );
-                  })
-                ) : (
-                  <p className="empty">No data flows yet.</p>
-                )}
-                {(model.flows?.trust_boundaries?.length ?? 0) > 0 && (
-                  <>
-                    <h3 style={{ marginTop: "1rem" }}>Trust boundaries</h3>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Source</th>
-                            <th>Target</th>
-                            <th>Boundary purpose</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {model.flows!.trust_boundaries!.map((boundary, idx) => (
-                            <tr key={`${boundary.source_entity}-${boundary.target_entity}-${idx}`}>
-                              <td>{boundary.source_entity}</td>
-                              <td>{boundary.target_entity}</td>
-                              <td>{boundary.purpose}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
                     </div>
-                  </>
-                )}
-                {(model.flows?.threat_sources?.length ?? 0) > 0 && (
-                  <>
-                    <h3 style={{ marginTop: "1rem" }}>Threat actors</h3>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Category</th>
-                            <th>Description</th>
-                            <th>Examples</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {model.flows!.threat_sources!.map((source) => (
-                            <tr key={source.category}>
-                              <td>{source.category}</td>
-                              <td>{source.description}</td>
-                              <td>{source.example}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+
+                    <div className="threats-sort-hint">
+                      Sorted by Likelihood (High → Low), then Threat ID · Click any row to expand mitigations
+                    </div>
+
+                    <div className="grid-cards">
+                      {filteredThreats.length > 0 ? (
+                        filteredThreats.map((threat) => {
+                          const key = threat.code || threat.name;
+                          return (
+                            <ThreatCard
+                              key={key}
+                              threat={threat}
+                              expanded={Boolean(expandedCodes[key])}
+                              onToggle={(open) =>
+                                setExpandedCodes((prev) => ({ ...prev, [key]: open }))
+                              }
+                              editable={canEdit}
+                              triageBusy={mutationBusy}
+                              onStatusChange={(next) => void handleStatusChange(threat, next)}
+                              onEdit={() => openEditThreat(threat)}
+                              onDelete={() => void handleDeleteThreat(threat)}
+                            />
+                          );
+                        })
+                      ) : (
+                        <p className="empty">No threats match the current filter.</p>
+                      )}
                     </div>
                   </>
                 )}
               </div>
-            )}
 
-            {tab === "threats" && (
-              <>
-                {canEdit && (
-                  <div className="actions-row" style={{ marginTop: 0, marginBottom: "0.75rem" }}>
+              {/* Optional Pinned Diagram Rail */}
+              {showPinnedRail && diagramUrl && (
+                <aside className="pinned-diagram-rail" aria-label="Pinned architecture diagram">
+                  <div className="diagram-card-head">
+                    <span className="kicker-tag">Pinned Blueprint</span>
                     <button
                       type="button"
-                      className="btn btn-primary"
-                      disabled={mutationBusy}
-                      onClick={openAddThreat}
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setLightboxOpen(true)}
                     >
-                      + Add threat
+                      Zoom ⤢
                     </button>
                   </div>
-                )}
-                {strideCategories.length > 1 && (
-                  <div className="actions-row" style={{ marginTop: 0, marginBottom: "0.75rem", flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      className={`btn btn-ghost ${strideFilter === null ? "active" : ""}`}
-                      onClick={() => setStrideFilter(null)}
-                    >
-                      All
-                    </button>
-                    {strideCategories.map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        className={`btn btn-ghost ${strideFilter === cat ? "active" : ""}`}
-                        onClick={() => setStrideFilter(cat)}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="grid-cards">
-                  {filteredThreats.length > 0 ? (
-                    filteredThreats.map((threat) => (
-                      <ThreatCard
-                        key={threat.name}
-                        threat={threat}
-                        editable={canEdit}
-                        onEdit={() => openEditThreat(threat)}
-                        onDelete={() => void handleDeleteThreat(threat)}
-                      />
-                    ))
-                  ) : (
-                    <p className="empty">No threats in catalog yet.</p>
-                  )}
-                </div>
-              </>
-            )}
-
-            <div className="actions-row">
-              <Link to="/" className="btn btn-ghost">
-                ← Back to catalog
-              </Link>
-              {!isRunning && (
-                <button type="button" className="btn btn-ghost" onClick={() => id && void load(id)}>
-                  Refresh
-                </button>
-              )}
-              {canExport && (
-                <>
                   <button
                     type="button"
-                    className="btn btn-primary"
-                    disabled={exportBusy !== null}
-                    onClick={() => void handleExport("pdf")}
+                    className="diagram-zoom-trigger"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="Zoom pinned architecture diagram"
                   >
-                    {exportBusy === "pdf" ? "Generating PDF…" : "Download PDF"}
+                    <img src={diagramUrl} alt="Pinned architecture diagram" />
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    disabled={exportBusy !== null}
-                    onClick={() => void handleExport("json")}
-                  >
-                    {exportBusy === "json" ? "Exporting…" : "Download JSON"}
-                  </button>
-                </>
+                </aside>
               )}
             </div>
+
+            {canEdit && (
+              <p className="review-disclaimer" style={{ marginTop: "1.25rem", marginBottom: 0 }}>
+                AI-generated starting point — human architect review remains mandatory before audit or sign-off.
+                {" "}
+                <a
+                  href="https://github.com/agilecatalyst/maestro-d-threat-modeling/blob/main/SECURITY.md"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  SECURITY.md
+                </a>
+                {" · "}
+                <a
+                  href="https://github.com/agilecatalyst/maestro-d-threat-modeling/blob/main/NOTICE"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  NOTICE
+                </a>
+              </p>
+            )}
           </>
         )}
 
@@ -572,6 +822,15 @@ export function ResultsPage() {
           }}
           onSave={(threat) => void handleSaveThreat(threat)}
         />
+
+        {diagramUrl && (
+          <DiagramLightbox
+            open={lightboxOpen}
+            src={diagramUrl}
+            title={model?.title || "Architecture Blueprint"}
+            onClose={() => setLightboxOpen(false)}
+          />
+        )}
       </section>
 
       {model && id && sentryOpen && (

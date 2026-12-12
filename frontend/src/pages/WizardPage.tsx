@@ -63,9 +63,10 @@ export function WizardPage() {
 
   return (
     <section className="panel">
-      <h2>New threat model</h2>
+      <span className="kicker-tag">New Order</span>
+      <h2 style={{ margin: "0.15rem 0 0.25rem" }}>New threat model</h2>
       <p className="subtitle">
-        Upload your architecture diagram and describe the system. The local agent runs summary → assets → flows → threats.
+        Place your architecture blueprint on the pass and describe the system. The kitchen runs Vision → Mise en place → Routes &amp; Boundaries → STRIDE tasting locally.
       </p>
 
       {error && <div className="error-banner">{error}</div>}
@@ -100,8 +101,8 @@ export function WizardPage() {
           </>
         ) : (
           <>
-            <strong>Drop diagram here</strong>
-            <p>PNG or JPEG · max 10 MB</p>
+            <strong>Drop your architecture blueprint on the pass</strong>
+            <p>PNG or JPEG · max 10 MB · stays 100% on your machine</p>
           </>
         )}
       </div>

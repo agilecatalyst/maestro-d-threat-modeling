@@ -37,24 +37,21 @@ export function StackHealth({ overrideModel }: Props) {
 
   const activeModel = overrideModel || modelName;
   const label =
-    status === "checking" ? "API…" : status === "ok" ? "API online" : "API offline";
+    status === "checking" ? "Kitchen…" : status === "ok" ? "Kitchen online" : "API offline";
   const color =
-    status === "ok" ? "var(--accent)" : status === "down" ? "#e57373" : "var(--text-muted)";
+    status === "ok" ? "var(--success)" : status === "down" ? "var(--danger)" : "var(--text-muted)";
 
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+    <span className="stack-health">
       <span
         aria-hidden
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: "50%",
-          background: color,
-          display: "inline-block",
-        }}
+        className={`health-dot ${status}`}
+        style={{ background: color }}
       />
-      {label}
-      {status === "ok" && activeModel ? ` · Model: ${activeModel}` : ""}
+      <span>{label}</span>
+      {status === "ok" && activeModel ? (
+        <span className="health-model">{activeModel}</span>
+      ) : null}
     </span>
   );
 }

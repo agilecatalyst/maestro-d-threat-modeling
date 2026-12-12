@@ -9,6 +9,7 @@ from typing import List, Literal, TypedDict
 from langchain_core.messages import HumanMessage
 from langgraph.graph import END, StateGraph
 
+from db import merge_job_detail
 from llm import extract_response_text, get_chat_model
 from threat_catalog import ThreatCatalog
 from threat_tools import add_threats, gap_analysis
@@ -22,6 +23,7 @@ MAX_ITERATIONS = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "2"))
 
 
 class ThreatsGraphState(TypedDict, total=False):
+    job_id: str
     summary: str
     visual_inventory: str
     assets: list
@@ -60,6 +62,17 @@ def generate_node(state: ThreatsGraphState) -> dict:
         parsed = parse_threats_list_from_text(extract_response_text(response.content))
         if parsed:
             add_threats(catalog, parsed)
+            job_id = state.get("job_id")
+            if job_id and catalog.count() > 0:
+                try:
+                    merge_job_detail(
+                        job_id,
+                        "THREATS_RUNNING",
+                        threats=catalog.to_dicts(),
+                        threat_iteration=int(state.get("iteration") or 0) + 1,
+                    )
+                except Exception as flush_exc:
+                    logger.debug("Intermediate threat flush skipped: %s", flush_exc)
     except Exception as exc:
         logger.warning("Threats generate node failed: %s", exc)
     return {"threats": catalog.to_dicts()}
@@ -107,9 +120,11 @@ def run_threats_subgraph(
     flows: dict,
     *,
     visual_inventory: str = "",
+    job_id: str = "",
 ) -> ThreatCatalog:
     result = threats_subgraph.invoke(
         {
+            "job_id": job_id,
             "summary": summary,
             "visual_inventory": visual_inventory,
             "assets": assets,

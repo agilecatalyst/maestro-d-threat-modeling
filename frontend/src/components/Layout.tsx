@@ -16,10 +16,10 @@ export function Layout() {
           </div>
           <div>
             <h1>Maestro&apos;D ThreatModeling</h1>
-            <p>Local-first STRIDE threat modeling</p>
+            <p>Fine local-first STRIDE · Prepared fresh on-premise, zero cloud preservatives</p>
           </div>
         </div>
-        <nav className="nav">
+        <nav className="nav" aria-label="Primary navigation">
           <NavLink to="/" end className={({ isActive }) => (isActive ? "active" : "")}>
             Catalog
           </NavLink>
@@ -36,8 +36,8 @@ export function Layout() {
         </nav>
       </header>
       <Outlet />
-      <footer style={{ marginTop: "2.5rem", color: "var(--text-muted)", fontSize: "0.8rem" }}>
-        Maestro&apos;D · OWASP-oriented · inference stays on your machine ·{" "}
+      <footer className="app-footer">
+        <span>Maestro&apos;D · OWASP-oriented · Inference stays in your own kitchen</span>
         <StackHealth overrideModel={modelHint} />
       </footer>
       <SettingsModal

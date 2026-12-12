@@ -19,10 +19,17 @@ STRIDE_VALUES = [
 ]
 
 _CODE_RE = re.compile(r"^TM-(\d+)$", re.IGNORECASE)
+_VALID_STATUSES = {"open", "mitigated", "accepted", "out_of_scope"}
+
+
+def _norm_status(value: Optional[str]) -> str:
+    raw = str(value or "open").strip().lower()
+    return raw if raw in _VALID_STATUSES else "open"
 
 
 class ThreatItem(BaseModel):
     code: Optional[str] = None
+    status: Optional[str] = "open"
     name: str
     stride_category: str
     description: str
@@ -64,6 +71,7 @@ def assign_threat_codes(threats: List[dict]) -> List[dict]:
             item["code"] = f"TM-{next_num:02d}"
             used.add(next_num)
             next_num += 1
+        item["status"] = _norm_status(item.get("status"))
         out.append(item)
     return out
 
@@ -71,6 +79,7 @@ def assign_threat_codes(threats: List[dict]) -> List[dict]:
 def rebuild_meta(threats: List[dict]) -> dict:
     stride_counts: dict[str, int] = {}
     likelihood_counts: dict[str, int] = {"High": 0, "Medium": 0, "Low": 0}
+    triage_counts: dict[str, int] = {"open": 0, "mitigated": 0, "accepted": 0, "out_of_scope": 0}
     for threat in threats:
         category = threat.get("stride_category") or "Unknown"
         stride_counts[category] = stride_counts.get(category, 0) + 1
@@ -78,10 +87,13 @@ def rebuild_meta(threats: List[dict]) -> dict:
         if lvl not in likelihood_counts:
             lvl = "Medium"
         likelihood_counts[lvl] += 1
+        st = _norm_status(threat.get("status"))
+        triage_counts[st] += 1
     return {
         "threat_count": len(threats),
         "stride_counts": stride_counts,
         "likelihood_counts": likelihood_counts,
+        "triage_counts": triage_counts,
     }
 
 

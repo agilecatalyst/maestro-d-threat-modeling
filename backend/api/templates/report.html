@@ -230,6 +230,9 @@
     .badge.risk-high { background: #fee2e2; color: #991b1b; }
     .badge.risk-medium { background: #fef3c7; color: #92400e; }
     .badge.risk-low { background: #dcfce7; color: #166534; }
+    .badge.status-mitigated { background: #dcfce7; color: #166534; }
+    .badge.status-accepted { background: #e2e8f0; color: #334155; }
+    .badge.status-out_of_scope { background: #f1f5f9; color: #64748b; }
     .threat-desc {
       margin: 6px 0 8px 0;
       color: #1e293b;
@@ -426,6 +429,9 @@
       <span class="threat-title">{{ threat.name | plain_md }}</span>
       <span class="badge">{{ threat.stride_category | plain_md }}</span>
       <span class="badge {{ risk_cls }}">{{ threat.likelihood | plain_md }} Likelihood</span>
+      {% if threat.status and threat.status != 'open' %}
+      <span class="badge status-{{ threat.status }}">{{ threat.status | replace('_', ' ') | title }}</span>
+      {% endif %}
     </div>
     <div class="threat-desc">{{ threat.description | safe_md }}</div>
     <table class="threat-meta">
@@ -459,7 +465,7 @@
     {% for line in notice_lines %}
     <p>{{ line }}</p>
     {% endfor %}
-    <p>Generated {{ exported_at }}{% if short_ref %} · Report Ref #{{ short_ref }}{% endif %}</p>
+    <p>Prepared fresh locally by Maestro'D · Generated {{ exported_at }}{% if short_ref %} · Report Ref #{{ short_ref }}{% endif %}</p>
   </footer>
 </body>
 </html>

@@ -131,7 +131,7 @@ export function mergeStatusIntoModel(
   const detail = (status.detail ?? {}) as Partial<
     Pick<
       ThreatModelResult,
-      "summary" | "visual_inventory" | "assets" | "flows" | "threats" | "meta" | "error"
+      "summary" | "visual_inventory" | "assets" | "flows" | "threats" | "meta" | "error" | "threat_iteration"
     >
   >;
   return {
@@ -149,6 +149,7 @@ export function mergeStatusIntoModel(
     flows: detail.flows ?? prev?.flows,
     threats: detail.threats ?? prev?.threats,
     meta: detail.meta ?? prev?.meta,
+    threat_iteration: detail.threat_iteration ?? prev?.threat_iteration,
     error: detail.error ?? prev?.error,
   };
 }

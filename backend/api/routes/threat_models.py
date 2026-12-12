@@ -159,6 +159,15 @@ def list_threat_models(
     items = []
     for tm, job in rows:
         detail = parse_detail(job.detail if job else None)
+        threats_list = detail.get("threats") if isinstance(detail.get("threats"), list) else []
+        high_c = sum(1 for t in threats_list if str(t.get("likelihood", "")).lower() == "high")
+        med_c = sum(1 for t in threats_list if str(t.get("likelihood", "")).lower() == "medium")
+        low_c = sum(1 for t in threats_list if str(t.get("likelihood", "")).lower() == "low")
+        rev_c = sum(
+            1
+            for t in threats_list
+            if str(t.get("status") or "open").lower() in ("mitigated", "accepted", "out_of_scope")
+        )
         items.append(
             ThreatModelListItem(
                 id=str(tm.id),
@@ -168,6 +177,10 @@ def list_threat_models(
                 application_type=tm.application_type,
                 updated_at=tm.updated_at.isoformat() if tm.updated_at else None,
                 threat_count=_threat_count_from_job(job),
+                high_count=high_c,
+                medium_count=med_c,
+                low_count=low_c,
+                reviewed_count=rev_c,
             ).model_dump()
         )
     return {"items": items, "count": len(items)}
