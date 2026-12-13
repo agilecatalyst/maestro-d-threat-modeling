@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
-import { getApiHealth } from "../api/client";
+import { getApiHealth, getInferenceSettings } from "../api/client";
 
-export function StackHealth() {
+type Props = {
+  overrideModel?: string | null;
+};
+
+export function StackHealth({ overrideModel }: Props) {
   const [status, setStatus] = useState<"ok" | "down" | "checking">("checking");
+  const [modelName, setModelName] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -10,6 +15,14 @@ export function StackHealth() {
       try {
         const health = await getApiHealth();
         if (!cancelled) setStatus(health.status === "healthy" ? "ok" : "down");
+        if (health.status === "healthy") {
+          try {
+            const cfg = await getInferenceSettings();
+            if (!cancelled && cfg.model) setModelName(cfg.model);
+          } catch {
+            // Optional model indicator; keep health badge working
+          }
+        }
       } catch {
         if (!cancelled) setStatus("down");
       }
@@ -22,23 +35,23 @@ export function StackHealth() {
     };
   }, []);
 
+  const activeModel = overrideModel || modelName;
   const label =
-    status === "checking" ? "API…" : status === "ok" ? "API online" : "API offline";
-  const color = status === "ok" ? "var(--accent)" : status === "down" ? "#e57373" : "var(--text-muted)";
+    status === "checking" ? "Kitchen…" : status === "ok" ? "Kitchen online" : "API offline";
+  const color =
+    status === "ok" ? "var(--success)" : status === "down" ? "var(--danger)" : "var(--text-muted)";
 
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+    <span className="stack-health">
       <span
         aria-hidden
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: "50%",
-          background: color,
-          display: "inline-block",
-        }}
+        className={`health-dot ${status}`}
+        style={{ background: color }}
       />
-      {label}
+      <span>{label}</span>
+      {status === "ok" && activeModel ? (
+        <span className="health-model">{activeModel}</span>
+      ) : null}
     </span>
   );
 }

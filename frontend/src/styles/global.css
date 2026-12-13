@@ -653,3 +653,1011 @@ th {
     align-items: flex-start;
   }
 }
+
+/* Overhaul additions: AI Settings modal, TM-xx codes, risk badges, mitigation list */
+.nav-btn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.nav-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.preset-row .btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 184, 109, 0.12);
+}
+
+.settings-subpanel {
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 8px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.success-banner {
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  color: #86efac;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  margin-bottom: 0.85rem;
+  font-size: 0.88rem;
+}
+
+.threat-code-badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+.risk-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.risk-badge.risk-high {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.risk-badge.risk-medium {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fcd34d;
+}
+
+.risk-badge.risk-low {
+  background: rgba(74, 222, 128, 0.2);
+  color: #86efac;
+}
+
+.threat-card.risk-high {
+  border-left: 3px solid #ef4444;
+}
+
+.threat-card.risk-medium {
+  border-left: 3px solid #f59e0b;
+}
+
+.threat-card.risk-low {
+  border-left: 3px solid #10b981;
+}
+
+.mitigation-list {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.mitigation-list li {
+  margin-bottom: 0.2rem;
+}
+
+/* ── Maestro'D Architect Workbench & Bistro Polish ─────────────────────────── */
+.shell {
+  max-width: 1260px;
+}
+
+.kicker-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--accent);
+}
+
+.btn-sm {
+  padding: 0.4rem 0.78rem;
+  font-size: 0.84rem;
+}
+
+.app-footer {
+  margin-top: 2.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.stack-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.health-model {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+/* Native <dialog> (SettingsModal + DiagramLightbox) — Modern Web Guidance */
+.bistro-dialog {
+  width: min(680px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2.5rem);
+  overflow-y: auto;
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.35rem 1.45rem;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+.bistro-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.bistro-dialog::backdrop {
+  background: rgba(6, 9, 13, 0.78);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.bistro-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dialog-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lightbox-dialog {
+  width: min(1100px, calc(100vw - 2rem));
+}
+
+.lightbox-canvas {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem;
+  text-align: center;
+}
+
+.lightbox-canvas img {
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+/* Catalog House Ledger cards */
+.catalog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.catalog-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.catalog-card {
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.catalog-card:hover {
+  border-color: var(--accent-dim);
+}
+
+.catalog-card-link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.catalog-card-link:hover {
+  text-decoration: none;
+}
+
+.catalog-thumb {
+  width: 96px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+}
+
+.catalog-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.catalog-thumb-placeholder {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: #475569;
+  font-weight: 700;
+}
+
+.catalog-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.catalog-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.catalog-card-top strong {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.catalog-card-meta {
+  display: flex;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
+}
+
+.catalog-risk-pills {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.catalog-card-actions {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 0.9rem 0.75rem 0;
+}
+
+.mini-pill {
+  display: inline-block;
+  font-size: 0.74rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  color: var(--text-muted);
+}
+
+.reviewed-pill {
+  color: var(--success);
+  border-color: rgba(94, 201, 146, 0.35);
+}
+
+/* The Kitchen Pass — Live Preparation Feed */
+.kitchen-pass {
+  background: linear-gradient(180deg, rgba(232, 184, 109, 0.06) 0%, var(--bg-deep) 100%);
+  border: 1px solid rgba(232, 184, 109, 0.35);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.kitchen-pass-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.kitchen-headline {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.kitchen-clock {
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(232, 184, 109, 0.12);
+  border: 1px solid rgba(232, 184, 109, 0.3);
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+
+.pipeline-step strong {
+  display: block;
+  font-size: 0.76rem;
+}
+
+.pipeline-step span {
+  display: block;
+  font-size: 0.68rem;
+  opacity: 0.75;
+}
+
+.kitchen-feed {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-soft);
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+}
+
+.feed-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--text-muted);
+}
+
+.feed-tag {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.feed-tag.note {
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
+}
+
+.feed-tag.boundary {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+
+.feed-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.feed-early-threats {
+  margin-top: 0.25rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+}
+
+.feed-early-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 0.45rem;
+}
+
+.feed-threat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0;
+  border-top: 1px solid var(--border-soft);
+  font-size: 0.82rem;
+}
+
+.feed-threat-row:first-of-type {
+  border-top: none;
+}
+
+.feed-threat-name {
+  flex: 1;
+  color: var(--text);
+}
+
+.feed-threat-cat {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Workbench Header & Tabs Bar */
+.workbench-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.workbench-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.workbench-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.tabs-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 1.1rem;
+}
+
+.tabs-bar .tabs {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.tabs-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.4rem;
+}
+
+.triage-progress {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.active-pill {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: rgba(232, 184, 109, 0.12) !important;
+}
+
+/* 2-Column Overview & Pinned Diagram Rail */
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(300px, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.diagram-card {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.diagram-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+.diagram-zoom-trigger {
+  display: block;
+  width: 100%;
+  padding: 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  cursor: zoom-in;
+  transition: box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.diagram-zoom-trigger:hover {
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+.diagram-zoom-trigger img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 410px;
+  object-fit: contain;
+}
+
+.overview-side {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.meta-grid.compact {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+  margin-bottom: 0;
+}
+
+.stride-meter {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.75rem 0.85rem;
+}
+
+.stride-meter-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  gap: 2px;
+  margin-bottom: 0.6rem;
+}
+
+.stride-meter-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.legend-chip:hover {
+  color: var(--text);
+}
+
+.legend-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.summary-card {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--accent-dim);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+
+.summary-prose {
+  margin: 0.4rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.chefs-note-box {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+}
+
+.chefs-note-box > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.inventory-pre {
+  margin: 0.65rem 0 0;
+  white-space: pre-wrap;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.workbench-body.with-pinned-diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.pinned-diagram-rail {
+  position: sticky;
+  top: 1rem;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 0.75rem;
+}
+
+.pinned-diagram-rail .diagram-zoom-trigger img {
+  max-height: 300px;
+}
+
+/* Flows & Subsections */
+.subsection-block {
+  margin-bottom: 0.5rem;
+}
+
+.subsection-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.flow-row-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+
+.flow-route {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.flow-route span {
+  color: var(--accent);
+}
+
+.flow-desc {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* Compact Collapsible Threat Accordions & Triage */
+.threats-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.filter-pill {
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-deep);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.filter-pill:hover {
+  color: var(--text);
+  border-color: var(--accent-dim);
+}
+
+.filter-pill.active {
+  background: rgba(232, 184, 109, 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.filter-pill.high-pill.active {
+  background: rgba(248, 113, 113, 0.18);
+  border-color: #f87171;
+  color: #fca5a5;
+}
+
+.threats-toolbar-actions {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.threats-sort-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+}
+
+.threat-accordion-wrap {
+  position: relative;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.threat-accordion-wrap.risk-high {
+  border-left-color: #ef4444;
+}
+
+.threat-accordion-wrap.risk-medium {
+  border-left-color: #f59e0b;
+}
+
+.threat-accordion-wrap.risk-low {
+  border-left-color: #10b981;
+}
+
+.threat-accordion-wrap.status-mitigated,
+.threat-accordion-wrap.status-out_of_scope {
+  opacity: 0.82;
+}
+
+.threat-accordion {
+  width: 100%;
+}
+
+.threat-summary.with-triage-slot {
+  padding-right: 9.25rem;
+}
+
+.threat-triage-slot {
+  position: absolute;
+  top: 0.52rem;
+  right: 0.75rem;
+  z-index: 2;
+}
+
+.threat-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0.9rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.threat-summary::-webkit-details-marker {
+  display: none;
+}
+
+.threat-summary::before {
+  content: "▸";
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.threat-accordion[open] > .threat-summary::before {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+
+.threat-summary:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.threat-summary-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.threat-summary-title {
+  font-weight: 600;
+  font-size: 0.94rem;
+  color: var(--text);
+}
+
+.threat-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.threat-summary-target {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.triage-select {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.22rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.triage-select.status-mitigated {
+  border-color: rgba(94, 201, 146, 0.5);
+  color: #86efac;
+}
+
+.triage-select.status-accepted {
+  border-color: rgba(232, 184, 109, 0.5);
+  color: var(--accent);
+}
+
+.triage-select.status-out_of_scope {
+  color: var(--text-muted);
+}
+
+.threat-body {
+  padding: 0.25rem 0.95rem 0.95rem 2rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.threat-narrative {
+  margin: 0.6rem 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.threat-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 0.65rem;
+}
+
+.threat-meta-grid > div {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+}
+
+.threat-meta-grid span {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.threat-meta-grid strong {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text);
+  margin-top: 0.12rem;
+}
+
+.threat-prereqs {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.threat-section-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.threat-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+@media (max-width: 920px) {
+  .overview-grid,
+  .workbench-body.with-pinned-diagram {
+    grid-template-columns: 1fr;
+  }
+
+  .pinned-diagram-rail {
+    position: static;
+  }
+
+  .threat-summary-target {
+    display: none;
+  }
+
+  .threat-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}

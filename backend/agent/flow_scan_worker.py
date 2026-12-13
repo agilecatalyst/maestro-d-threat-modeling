@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from langchain_core.messages import HumanMessage
 
-from llm import get_chat_model
+from llm import extract_response_text, get_chat_model
 from threats_schema import STRIDE_VALUES
 from threats_text_parser import parse_threats_list_from_text
 
@@ -62,7 +62,7 @@ def scan_flow_threats(
 
     try:
         response = get_chat_model().invoke([HumanMessage(content=prompt)])
-        parsed = parse_threats_list_from_text(_response_text(response.content))
+        parsed = parse_threats_list_from_text(extract_response_text(response.content))
         if parsed:
             return [threat.model_dump() for threat in parsed.threats]
     except Exception as exc:

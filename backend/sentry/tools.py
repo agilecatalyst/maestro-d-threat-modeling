@@ -27,8 +27,10 @@ def _patch_threats(threat_model_id: str, op: str, threats: List[dict]) -> str:
         response = httpx.patch(url, json=payload, headers=_request_headers(), timeout=30.0)
         response.raise_for_status()
         data = response.json()
-        count = len(data.get("threats") or [])
-        return f"{op} succeeded; catalog now has {count} threats."
+        rows = data.get("threats") or []
+        codes = ", ".join(r.get("code", "?") for r in rows[-len(threats):]) if op == "add" else ""
+        suffix = f" (assigned: {codes})" if codes else ""
+        return f"{op} succeeded; catalog now has {len(rows)} threats{suffix}."
     except httpx.HTTPError as exc:
         logger.warning("Threat API %s failed: %s", op, exc)
         return f"Failed to {op} threats: {exc}"
@@ -43,13 +45,13 @@ def build_tools(threat_model_id: str):
 
     @tool
     def edit_threats(threats: List[ThreatRecord]) -> str:
-        """Update existing threats matched by name."""
+        """Update existing threats matched by code (e.g. TM-01) or name."""
         rows = [row.model_dump() for row in threats]
         return _patch_threats(threat_model_id, "update", rows)
 
     @tool
     def delete_threats(threats: List[ThreatRecord]) -> str:
-        """Delete threats from the catalog by name."""
+        """Delete threats from the catalog matched by code (e.g. TM-01) or name."""
         rows = [row.model_dump() for row in threats]
         return _patch_threats(threat_model_id, "delete", rows)
 

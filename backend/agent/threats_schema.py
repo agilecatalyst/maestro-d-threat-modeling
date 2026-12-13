@@ -1,7 +1,7 @@
 # Portions adapted from awslabs/threat-designer (Apache-2.0)
 # https://github.com/awslabs/threat-designer
 
-from typing import Annotated, List, Literal
+from typing import Annotated, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -27,6 +27,8 @@ STRIDE_VALUES = [
 
 
 class Threat(BaseModel):
+    code: Optional[str] = Field(default=None, description="Human-readable threat ID e.g. TM-01")
+    status: Optional[str] = Field(default="open", description="Triage status: open|mitigated|accepted|out_of_scope")
     name: Annotated[str, Field(description="Concise threat name")]
     stride_category: Annotated[StrideCategory, Field(description="STRIDE category")]
     description: Annotated[str, Field(description="Threat grammar description")]

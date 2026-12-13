@@ -12,7 +12,7 @@ from models import JobStatus, ThreatModel
 from schemas import ScanFlowRequest, StartThreatModelRequest, ThreatItem, ThreatModelListItem, ThreatModelStatusResponse, ThreatMutationRequest
 from services.agent_client import invoke_agent, scan_flow_agent
 from services.audit_log import audit_mutation, record_audit
-from services.export_service import render_json_export, render_pdf_export
+from services.export_service import export_filename, render_json_export, render_pdf_export
 from services.threat_model_document import build_threat_model_document, parse_detail
 from services.threat_mutations import apply_mutation, rebuild_meta
 from security import require_internal_key
@@ -159,6 +159,15 @@ def list_threat_models(
     items = []
     for tm, job in rows:
         detail = parse_detail(job.detail if job else None)
+        threats_list = detail.get("threats") if isinstance(detail.get("threats"), list) else []
+        high_c = sum(1 for t in threats_list if str(t.get("likelihood", "")).lower() == "high")
+        med_c = sum(1 for t in threats_list if str(t.get("likelihood", "")).lower() == "medium")
+        low_c = sum(1 for t in threats_list if str(t.get("likelihood", "")).lower() == "low")
+        rev_c = sum(
+            1
+            for t in threats_list
+            if str(t.get("status") or "open").lower() in ("mitigated", "accepted", "out_of_scope")
+        )
         items.append(
             ThreatModelListItem(
                 id=str(tm.id),
@@ -168,6 +177,10 @@ def list_threat_models(
                 application_type=tm.application_type,
                 updated_at=tm.updated_at.isoformat() if tm.updated_at else None,
                 threat_count=_threat_count_from_job(job),
+                high_count=high_c,
+                medium_count=med_c,
+                low_count=low_c,
+                reviewed_count=rev_c,
             ).model_dump()
         )
     return {"items": items, "count": len(items)}
@@ -177,11 +190,14 @@ def list_threat_models(
 def export_threat_model_json(job_id: UUID, db: Session = Depends(get_db)):
     document = _document_for(db, job_id)
     body = render_json_export(document)
-    filename = f"threat-model-{job_id}.json"
+    filename = export_filename(document, "json")
     return Response(
         content=body,
         media_type="application/json; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
     )
 
 
@@ -197,11 +213,14 @@ def export_threat_model_pdf(job_id: UUID, db: Session = Depends(get_db)):
         pdf_bytes = render_pdf_export(document)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"PDF generation failed: {exc}") from exc
-    filename = f"threat-model-{job_id}.pdf"
+    filename = export_filename(document, "pdf")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
     )
 
 
@@ -333,6 +352,7 @@ def get_threat_model(job_id: UUID, db: Session = Depends(get_db)):
         "updated_at": document["updated_at"],
         "input_description": detail.get("input_description"),
         "summary": document.get("summary"),
+        "visual_inventory": document.get("visual_inventory"),
         "assets": document.get("assets", []),
         "flows": document.get("flows", {}),
         "threats": document.get("threats", []),

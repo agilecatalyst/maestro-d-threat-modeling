@@ -4,42 +4,34 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import List, Literal, Optional, TypedDict
+from typing import List, Literal, TypedDict
 
 from langchain_core.messages import HumanMessage
 from langgraph.graph import END, StateGraph
 
-from llm import get_chat_model
+from db import merge_job_detail
+from llm import extract_response_text, get_chat_model
 from threat_catalog import ThreatCatalog
 from threat_tools import add_threats, gap_analysis
-from threats_schema import STRIDE_VALUES, Threat, ThreatsList
+from threats_agent import _build_context_prompt
+from threats_schema import Threat, ThreatsList
 from threats_text_parser import parse_threats_list_from_text
 
 logger = logging.getLogger(__name__)
 
-MAX_ITERATIONS = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "3"))
+MAX_ITERATIONS = int(os.getenv("THREAT_AGENT_MAX_ITERATIONS", "2"))
 
 
 class ThreatsGraphState(TypedDict, total=False):
+    job_id: str
     summary: str
+    visual_inventory: str
     assets: list
     flows: dict
     threats: List[dict]
     iteration: int
     should_stop: bool
     gap_findings: List[str]
-
-
-def _response_text(content) -> str:
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, dict) and block.get("type") == "text":
-                parts.append(block.get("text", ""))
-            else:
-                parts.append(str(block))
-        return "\n".join(parts)
-    return str(content)
 
 
 def _catalog_from_state(state: ThreatsGraphState) -> ThreatCatalog:
@@ -53,49 +45,6 @@ def _catalog_from_state(state: ThreatsGraphState) -> ThreatCatalog:
     return catalog
 
 
-def _build_context_prompt(
-    summary: str,
-    assets: list,
-    flows: dict,
-    *,
-    existing_count: int,
-    gap_findings: Optional[List[str]] = None,
-) -> str:
-    asset_lines = "\n".join(
-        f"- {item.get('name', '?')} ({item.get('criticality', 'Medium')})"
-        for item in assets
-    )
-    flow_lines = "\n".join(
-        f"- {row.get('flow_description', '?')}"
-        for row in flows.get("data_flows", [])[:5]
-    )
-    source_lines = "\n".join(
-        f"- {row.get('category', '?')}"
-        for row in flows.get("threat_sources", [])[:6]
-    )
-    stride_line = ", ".join(STRIDE_VALUES)
-
-    prompt = (
-        "You are a security architect. Produce STRIDE threats for threat modeling.\n\n"
-        f"Summary:\n{summary}\n\n"
-        f"Assets:\n{asset_lines or '- unknown'}\n\n"
-        f"Data flows:\n{flow_lines or '- unknown'}\n\n"
-        f"Threat actor categories:\n{source_lines or '- External threat actor'}\n\n"
-        f"Catalog size so far: {existing_count}\n"
-        "Return 5-10 new threats as JSON array or tool call add_threats.\n"
-        "Each threat needs: name, stride_category, description, target, source, "
-        "likelihood, impact, mitigations (list), prerequisites (list), vector.\n"
-        f"stride_category must be one of: {stride_line}.\n"
-        "Description grammar: [source] [prerequisites] can [action] which leads to "
-        "[impact], negatively impacting [target].\n"
-    )
-    if gap_findings:
-        prompt += "\nFix these catalog gaps:\n"
-        for finding in gap_findings:
-            prompt += f"- {finding}\n"
-    return prompt
-
-
 def generate_node(state: ThreatsGraphState) -> dict:
     catalog = _catalog_from_state(state)
     gap_findings = state.get("gap_findings") or None
@@ -105,12 +54,25 @@ def generate_node(state: ThreatsGraphState) -> dict:
             state.get("assets", []),
             state.get("flows", {}),
             existing_count=catalog.count(),
+            existing_names=catalog.names(),
+            visual_inventory=state.get("visual_inventory", ""),
             gap_findings=gap_findings,
         )
-        response = get_chat_model().invoke([HumanMessage(content=prompt)])
-        parsed = parse_threats_list_from_text(_response_text(response.content))
+        response = get_chat_model(max_tokens=4096).invoke([HumanMessage(content=prompt)])
+        parsed = parse_threats_list_from_text(extract_response_text(response.content))
         if parsed:
             add_threats(catalog, parsed)
+            job_id = state.get("job_id")
+            if job_id and catalog.count() > 0:
+                try:
+                    merge_job_detail(
+                        job_id,
+                        "THREATS_RUNNING",
+                        threats=catalog.to_dicts(),
+                        threat_iteration=int(state.get("iteration") or 0) + 1,
+                    )
+                except Exception as flush_exc:
+                    logger.debug("Intermediate threat flush skipped: %s", flush_exc)
     except Exception as exc:
         logger.warning("Threats generate node failed: %s", exc)
     return {"threats": catalog.to_dicts()}
@@ -152,10 +114,19 @@ _builder.add_conditional_edges(
 threats_subgraph = _builder.compile()
 
 
-def run_threats_subgraph(summary: str, assets: list, flows: dict) -> ThreatCatalog:
+def run_threats_subgraph(
+    summary: str,
+    assets: list,
+    flows: dict,
+    *,
+    visual_inventory: str = "",
+    job_id: str = "",
+) -> ThreatCatalog:
     result = threats_subgraph.invoke(
         {
+            "job_id": job_id,
             "summary": summary,
+            "visual_inventory": visual_inventory,
             "assets": assets,
             "flows": flows,
             "threats": [],

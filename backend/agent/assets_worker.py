@@ -1,3 +1,7 @@
+"""Stage 2: Extract system assets and entities using Executive Summary + full Visual Inventory."""
+
+from __future__ import annotations
+
 import json
 import logging
 from typing import Optional
@@ -8,21 +12,9 @@ from sqlalchemy import text
 from asset_text_parser import parse_assets_list_from_text
 from assets_schema import Assets, AssetsList
 from db import SessionLocal, merge_job_detail
-from llm import get_chat_model
+from llm import extract_response_text, get_chat_model
 
 logger = logging.getLogger(__name__)
-
-
-def _response_text(content) -> str:
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, dict) and block.get("type") == "text":
-                parts.append(block.get("text", ""))
-            else:
-                parts.append(str(block))
-        return "\n".join(parts)
-    return str(content)
 
 
 def run_assets(
@@ -41,18 +33,31 @@ def run_assets(
         db.close()
 
     summary_text = detail.get("summary", description or "")
+    visual_inventory = detail.get("visual_inventory", "")
+
+    inventory_block = (
+        f"\n\nArchitecture visual inventory:\n{visual_inventory}"
+        if visual_inventory
+        else ""
+    )
 
     assets_list = None
     try:
         prompt = (
-            f"List system assets and entities for threat modeling.\n\n"
-            f"Summary:\n{summary_text}\n\n"
+            "You are a security architect. Identify the distinct system assets, services, data stores, "
+            "and external entities for STRIDE threat modeling (typically 6-14 core components; "
+            "do NOT list arrows, messages, or duplicate sub-labels as separate assets).\n"
+            "Do NOT use Markdown bolding (**) or backticks in names or descriptions.\n\n"
+            f"Summary:\n{summary_text}{inventory_block}\n\n"
             f"Application type: {application_type or 'Web App'}\n\n"
-            "Format each item as:\n"
-            "Type: Asset\nName: ...\nDescription: ...\nCriticality: High\n"
+            "Format EACH item strictly as a 4-line block (1 short sentence per description):\n"
+            "Type: Asset | Entity\n"
+            "Name: <component or actor name>\n"
+            "Description: <concise plain-text role and data handled>\n"
+            "Criticality: High | Medium | Low\n"
         )
-        response = get_chat_model().invoke([HumanMessage(content=prompt)])
-        assets_list = parse_assets_list_from_text(_response_text(response.content))
+        response = get_chat_model(max_tokens=3072).invoke([HumanMessage(content=prompt)])
+        assets_list = parse_assets_list_from_text(extract_response_text(response.content))
     except Exception as exc:
         logger.warning("Assets LLM failed for %s, using fallback: %s", job_id, exc)
 

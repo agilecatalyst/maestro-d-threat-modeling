@@ -1,3 +1,7 @@
+"""Stage 3: Extract data flows, trust boundaries, and threat actors from full inventory."""
+
+from __future__ import annotations
+
 import json
 import logging
 from typing import Optional
@@ -8,21 +12,9 @@ from sqlalchemy import text
 from db import SessionLocal, merge_job_detail
 from flows_schema import DataFlow, FlowsList, ThreatSource, TrustBoundary
 from flows_text_parser import parse_flows_list_from_text
-from llm import get_chat_model
+from llm import extract_response_text, get_chat_model
 
 logger = logging.getLogger(__name__)
-
-
-def _response_text(content) -> str:
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, dict) and block.get("type") == "text":
-                parts.append(block.get("text", ""))
-            else:
-                parts.append(str(block))
-        return "\n".join(parts)
-    return str(content)
 
 
 def _fallback_flows(summary: str, assets: list) -> FlowsList:
@@ -65,24 +57,45 @@ def run_flows(job_id: str, description: Optional[str] = None):
         db.close()
 
     summary_text = detail.get("summary", description or "")
+    visual_inventory = detail.get("visual_inventory", "")
     assets = detail.get("assets", [])
-    asset_names = ", ".join(item.get("name", "?") for item in assets) or "unknown"
+    asset_lines = "\n".join(
+        f"- {item.get('name', '?')} ({item.get('type', 'Asset')}, {item.get('criticality', 'Medium')}): {item.get('description', '')}"
+        for item in assets
+    ) or "- unknown"
+
+    inventory_block = (
+        f"\n\nArchitecture visual inventory:\n{visual_inventory}"
+        if visual_inventory
+        else ""
+    )
 
     flows_list = None
     try:
         prompt = (
-            "Identify data flows, trust boundaries, and threat actors.\n\n"
-            f"Summary:\n{summary_text}\n\n"
-            f"Known assets: {asset_names}\n\n"
-            "Use blocks like:\n"
-            "<data_flow>\nflow_description: ...\nsource_entity: ...\n"
-            "target_entity: ...\n</data_flow>\n"
-            "<trust_boundary>\npurpose: ...\nsource_entity: ...\n"
-            "target_entity: ...\n</trust_boundary>\n"
-            "## Threat Actors\n| Category | Description | Examples |\n"
+            "You are a security architect. Identify the primary data flows (typically 6-14), "
+            "key trust boundaries (typically 4-8 distinct zone crossings), "
+            "and 4-6 realistic threat actor categories for this architecture.\n"
+            "Keep each description concise (1 crisp sentence) and do NOT use Markdown bolding (**) or backticks.\n\n"
+            f"Summary:\n{summary_text}{inventory_block}\n\n"
+            f"Known assets and entities:\n{asset_lines}\n\n"
+            "Return flows, trust boundaries, and a Threat Actors table using EXACTLY these formats:\n"
+            "<data_flow>\n"
+            "flow_description: <protocol, endpoint/action, and data transferred>\n"
+            "source_entity: <exact asset/entity name>\n"
+            "target_entity: <exact asset/entity name>\n"
+            "</data_flow>\n\n"
+            "<trust_boundary>\n"
+            "purpose: <security boundary crossed, e.g. Internet to DMZ API Gateway or App tier to Database>\n"
+            "source_entity: <source zone or entity>\n"
+            "target_entity: <target zone or entity>\n"
+            "</trust_boundary>\n\n"
+            "## Threat Actors\n"
+            "| Category | Description | Examples |\n"
+            "| --- | --- | --- |\n"
         )
-        response = get_chat_model().invoke([HumanMessage(content=prompt)])
-        flows_list = parse_flows_list_from_text(_response_text(response.content))
+        response = get_chat_model(max_tokens=4096).invoke([HumanMessage(content=prompt)])
+        flows_list = parse_flows_list_from_text(extract_response_text(response.content))
     except Exception as exc:
         logger.warning("Flows LLM failed for %s: %s", job_id, exc)
 

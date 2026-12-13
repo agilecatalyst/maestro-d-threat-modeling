@@ -5,10 +5,10 @@ from typing import List, Optional
 from sqlalchemy import text
 
 from db import SessionLocal, merge_job_detail
-from threat_catalog import ThreatCatalog
+from threat_catalog import ThreatCatalog, assign_threat_codes
 from threat_tools import build_meta
-from threats_subgraph import run_threats_subgraph
 from threats_schema import Threat, ThreatsList
+from threats_subgraph import run_threats_subgraph
 
 logger = logging.getLogger(__name__)
 
@@ -59,24 +59,6 @@ def _fallback_threats(summary: str, assets: list, flows: dict) -> ThreatsList:
                 vector="Application or network interface",
             )
         )
-    if not threats:
-        threats.append(
-            Threat(
-                name="Generic application compromise",
-                stride_category="Tampering",
-                description=(
-                    f"[{source}] [exposed interface] can alter application behavior which "
-                    "leads to integrity loss, negatively impacting the system."
-                ),
-                target="System",
-                source=source,
-                likelihood="Medium",
-                impact="Integrity and availability degradation.",
-                mitigations=["Harden exposed interfaces", "Apply input validation"],
-                prerequisites=["Reachable application endpoint"],
-                vector="Public application interface",
-            )
-        )
     return ThreatsList(threats=threats)
 
 
@@ -84,10 +66,17 @@ def run_threats(job_id: str, description: Optional[str] = None):
     try:
         detail = _load_detail(job_id)
         summary = detail.get("summary", description or "")
+        visual_inventory = detail.get("visual_inventory", "")
         assets = detail.get("assets", [])
         flows = detail.get("flows", {})
 
-        catalog = run_threats_subgraph(summary, assets, flows)
+        catalog = run_threats_subgraph(
+            summary,
+            assets,
+            flows,
+            visual_inventory=visual_inventory,
+            job_id=str(job_id),
+        )
         if catalog.count() < 3:
             logger.warning("Threats agent produced %s threats; using fallback", catalog.count())
             catalog = ThreatCatalog()
@@ -105,7 +94,7 @@ def run_threats(job_id: str, description: Optional[str] = None):
 
 def run_finalize(job_id: str):
     detail = _load_detail(job_id)
-    threats = detail.get("threats", [])
+    threats = assign_threat_codes(detail.get("threats", []))
     catalog = ThreatCatalog()
     if threats:
         try:
@@ -113,8 +102,15 @@ def run_finalize(job_id: str):
         except Exception:
             pass
 
+    if catalog.count():
+        meta = build_meta(catalog)
+        meta["likelihood_counts"] = catalog.likelihood_counts()
+    else:
+        meta = {"threat_count": len(threats)}
+
     merge_job_detail(
         job_id,
         "COMPLETE",
-        meta=build_meta(catalog) if catalog.count() else {"threat_count": len(threats)},
+        threats=threats,
+        meta=meta,
     )

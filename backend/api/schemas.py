@@ -17,6 +17,8 @@ class StartThreatModelRequest(BaseModel):
 
 
 class ThreatItem(BaseModel):
+    code: Optional[str] = None
+    status: Optional[str] = "open"
     name: str
     stride_category: str
     description: str
@@ -56,6 +58,10 @@ class ThreatModelListItem(BaseModel):
     application_type: Optional[str] = None
     updated_at: Optional[str] = None
     threat_count: Optional[int] = None
+    high_count: int = 0
+    medium_count: int = 0
+    low_count: int = 0
+    reviewed_count: int = 0
 
 
 class RestoreRequest(BaseModel):

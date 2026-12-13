@@ -47,6 +47,7 @@ Items bewust **niet** in slice 016. Prioriteit voor volgende slices.
 | Item | Beschrijving |
 |------|--------------|
 | OAuth / multi-user | Vervang `LOCAL_USER` stub |
+| Threat Lens selector | Keuze per run: `STRIDE` \| `STRIDE + OWASP LLM/Agentic` \| `STRIDE + NIS2/Zero Trust` |
 | Model duplicate | Clone COMPLETE model als nieuw id |
 | Sentry chat history | Persist messages per session (nu stub `[]`) |
 | Audit log UI | Read-only view op `audit_log` |
@@ -68,4 +69,4 @@ Items bewust **niet** in slice 016. Prioriteit voor volgende slices.
 | Item | Beschrijving |
 |------|--------------|
 | Structured output enforcement | Minder parser fallbacks in agent |
-| Model selector in UI | Kies inference model per run |
+| Model selector in UI | **Done** — Runtime **AI Settings** modal + live `/settings/inference` API (incl. optionele Sentry-override) |

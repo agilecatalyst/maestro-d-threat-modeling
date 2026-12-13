@@ -33,5 +33,6 @@ def get_db():
 def run_migrations() -> None:
     ini_path = Path(__file__).resolve().parent / "alembic.ini"
     config = Config(str(ini_path))
+    config.set_main_option("script_location", str(ini_path.parent / "alembic"))
     config.set_main_option("sqlalchemy.url", DATABASE_URL)
     command.upgrade(config, "head")
