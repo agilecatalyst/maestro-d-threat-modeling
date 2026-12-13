@@ -2,6 +2,8 @@
 
 Local-first AI threat modeling — upload an architecture diagram and description, build an editable STRIDE threat catalog in local PostgreSQL, spar critically with **Sentry**, and export an executive-ready PDF or JSON report without cloud lock-in.
 
+See how it works : https://youtu.be/kzpFai_Hupc
+
 Inspired by [AWS Threat Designer](https://github.com/awslabs/threat-designer).
 
 ## License
